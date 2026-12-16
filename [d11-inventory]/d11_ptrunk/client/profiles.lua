@@ -81,6 +81,8 @@ end
 
 local function fetchServerProfiles()
     CreateThread(function()
+        -- With no character whip_core refuses the callback ("No player session"); it is asked again on player:loaded.
+        if not exports.whip_core:IsPlayerLoaded() then loadPacks() return end
         local set = exports.whip_core:Callback('d11_ptrunk:profiles')
         loadPacks()
         applyServer(set)
@@ -88,6 +90,7 @@ local function fetchServerProfiles()
 end
 
 Whip.register(fetchServerProfiles)
+AddEventHandler('whip_core:player:loaded', fetchServerProfiles)
 RegisterNetEvent('d11_ptrunk:client:profilesReload', fetchServerProfiles)
 
 -- Um modelo recalibrado por alguem: { modelHash, camera?, spawn?, light? }.

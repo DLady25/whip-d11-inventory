@@ -1,6 +1,11 @@
+D11 (LGPL): "View trunk" asks the resource in `setr whip_trunk_opener` first, and the lid waits for its props.
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-trunk-opener-d11.patch
+
+diff --git a/whip_core/client/vehicle_prompts.lua b/whip_core/client/vehicle_prompts.lua
+index d04bd2c..8861261 100644
 --- a/whip_core/client/vehicle_prompts.lua
 +++ b/whip_core/client/vehicle_prompts.lua
-@@ -363,14 +363,31 @@
+@@ -363,14 +363,31 @@ local PARTS = {
                  end,
                  act = function(veh)
                      local back = backDoors(veh)
@@ -17,10 +22,10 @@
 +                            if not doorTorn(veh, i) then
 +                                if shut then Vehicles.shutDoor(veh, i) else Vehicles.openDoor(veh, i) end
 +                            end
-                         end
++                        end
 +                        return
-                     end
-+                    -- D11 patch (docs/patches/whip_core-trunk-opener-d11.patch, LGPL): before the lid swings open,
++                    end
++                    -- D11 patch (whip_core-trunk-opener-d11.patch, LGPL): before the lid swings open,
 +                    -- the resource in `setr whip_trunk_opener` may set the boot up first. Its export
 +                    -- BeforeTrunkLid(entity) answers how many ms to wait (at most 1500); the lid opens after that.
 +                    local opener = GetConvar('whip_trunk_opener', '')
@@ -32,19 +37,19 @@
 +                                if DoesEntityExist(veh) and not doorOpen(veh, 5) then Vehicles.toggleDoor(veh, 5) end
 +                            end)
 +                            return
-+                        end
-+                    end
+                         end
+                     end
 +                    Vehicles.toggleDoor(veh, 5)
                  end,
                  press = true,
              },
-@@ -389,7 +406,17 @@
+@@ -389,7 +406,17 @@ local PARTS = {
                      if back then return not backDoorsHung(veh, back) or backDoorsOpen(veh, back) end
                      return not trunkLid(veh) or doorOpen(veh, 5)
                  end,
 -                act = function(veh) Vehicles.openTrunk(veh) end,
 +                act = function(veh)
-+                    -- D11 patch (docs/patches/whip_core-trunk-opener-d11.patch, LGPL): a resource named by
++                    -- D11 patch (whip_core-trunk-opener-d11.patch, LGPL): a resource named by
 +                    -- `setr whip_trunk_opener <resource>` may show the boot its own way. Its export
 +                    -- OpenVehicleTrunk(entity) answers true when it took it; anything else falls back to this one.
 +                    local opener = GetConvar('whip_trunk_opener', '')

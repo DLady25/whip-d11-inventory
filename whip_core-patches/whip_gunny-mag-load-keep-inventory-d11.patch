@@ -1,9 +1,12 @@
-D11: carregar pente nao fecha o inventario (pede keepInventory a barra; precisa de whip_core-progress-keep-inventory-d11.patch).
-Aplicar em resources/: patch -p1 < whip_gunny-mag-load-keep-inventory-d11.patch
+D11: loading a magazine does not close the inventory (asks the bar for keepInventory;
+needs whip_core-progress-keep-inventory-d11.patch).
+Apply from resources/: patch -p1 < whip_gunny-mag-load-keep-inventory-d11.patch
 
+diff --git a/whip_gunny/server/magazines.lua b/whip_gunny/server/magazines.lua
+index d4e51de..5b421cb 100644
 --- a/whip_gunny/server/magazines.lua
 +++ b/whip_gunny/server/magazines.lua
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,7 @@ local MAG_LOAD_BAR = {
      seated   = { dict = 'whippy_mag_load', clip = 'load_x2_seated', flag = 49 },
      disable  = { move = 'walk', car = true },
      notWhile = { 'swimming', 'falling' },
@@ -11,7 +14,7 @@ Aplicar em resources/: patch -p1 < whip_gunny-mag-load-keep-inventory-d11.patch
  }
  
  --- Who is told to draw a loading player's magazine: everyone this close when the load starts.
-@@ -110,6 +111,7 @@
+@@ -110,6 +111,7 @@ local function runLoad(source, magAddr)
          anim      = seated and MAG_LOAD_BAR.seated or MAG_LOAD_BAR.anim,
          disable   = MAG_LOAD_BAR.disable,
          notWhile  = MAG_LOAD_BAR.notWhile,

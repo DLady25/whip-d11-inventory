@@ -31,11 +31,13 @@ D11Inventory = {
 -- gesture: 'body', 'dropOut' or nil (both). A block goes away by itself when the resource that set it stops.
 -- whip_core's own blocks (exports.whip_core:BlockInventoryGesture, from the drag-gestures patch) count here too.
 
--- Equipment slots: extra accessory-strip slots, each taking only the items listed. They join the "Equipped" row
--- of the character sheet after a thin divider; the renderer takes every slot from 17 up as equipment (6-16 are
--- the worn clothes of whip-d11-clothing). The slots must fit in whip_core's Config.ContainerSlots.accessory
--- (21 here). icon: radio, armour, melee, sidearm, rifle, phone, cash, vehicle_key (empty-slot picture).
--- Add, remove or reorder freely; {} turns it off. label is pt-BR (translated by locales.js).
+-- Equipment slots: extra accessory-strip slots, each taking only the items listed. They show in the "Equipment"
+-- group of the character card; the renderer takes every slot from 17 up as equipment (6-16 are the worn clothes
+-- of whip-d11-clothing). The slots must fit in whip_core's Config.ContainerSlots.accessory (21 here).
+-- icon: radio, armour, melee, sidearm, rifle, tablet, phone, cash, vehicle_key (empty-slot picture).
+-- Add, remove or reorder freely; {} turns it off. label is pt-BR (translated by locales.js). An item's own use
+-- handler still decides what happens when it is used. A sixth slot needs accessory = 22, e.g.:
+--   { slot = 22, label = 'Tablet / Notebook', icon = 'tablet', accepts = { 'tablet', 'laptop' } },
 local MELEE = { 'gunny_bat', 'gunny_hatchet', 'gunny_torch', 'gunny_knife', 'gunny_dagger', 'gunny_switchblade',
     'gunny_machete', 'gunny_crowbar', 'gunny_hammer', 'gunny_wrench', 'gunny_golfclub', 'gunny_nightstick',
     'gunny_knuckle', 'gunny_poolcue', 'gunny_bottle', 'gunny_battleaxe', 'gunny_stone_hatchet', 'gunny_stunrod',

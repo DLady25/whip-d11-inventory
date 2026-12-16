@@ -1,10 +1,15 @@
+D11 (LGPL): the resource in `setr whip_item_prop_resolver` may pick the model of items on the ground and in the hand.
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-item-prop-resolver-d11.patch
+
+diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
+index 84d1b4c..9981670 100644
 --- a/whip_core/client/inventory.lua
 +++ b/whip_core/client/inventory.lua
-@@ -1879,6 +1879,15 @@ local propWarned = {}
+@@ -1933,6 +1933,15 @@ local badProps = {}
  ---@param itemKey string
  ---@return string
  function Inventory.itemPropModel(itemKey)
-+    -- D11 patch (docs/patches/whip_core-item-prop-resolver-d11.patch, LGPL): a resource named by
++    -- D11 patch (whip_core-item-prop-resolver-d11.patch, LGPL): a resource named by
 +    -- `setr whip_item_prop_resolver <resource>` may pick the model (its export ItemPropModel(itemKey) answers a model
 +    -- name, or nil to keep the item's own prop), so the ground and the hand show what that resource shows elsewhere.
 +    local resolver = GetConvar('whip_item_prop_resolver', '')

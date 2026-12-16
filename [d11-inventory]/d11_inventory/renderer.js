@@ -35,7 +35,7 @@ const TYPES = {
     clothing: ['V', T('Roupa')], misc: ['X', T('Diverso')],
 };
 const KICKER = { glovebox: T('Porta-luvas'), trunk: T('Porta-malas'), boot: T('Porta-malas'), stash: T('Armazenamento'), drop: T('No chão') };
-const HOTBAR = 5;
+const HOTBAR = 8;
 // Faixa de acessorios: 1-5 sao os do WHIP; 6+ a roupa vestida do d11_clothing, um encaixe por categoria
 const WORN_FROM = 6;
 // 17+: equipamento (D11Inventory.GearSlots no config.lua): radio, colete e armas
@@ -56,6 +56,7 @@ const SLOT_ICONS = {
     vehicle_key: SVG('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>'),
     radio: SVG('<rect x="7" y="8" width="10" height="13" rx="1.5"/><path d="M9 8V3M10 12h4M10 15h4"/>'),
     armour: SVG('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'),
+    tablet: SVG('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 16h4"/>'),
     // faca, pistola e rifle: as mesmas silhuetas do HUD de armas (d11_hud, ui/weapons), embutidas em GEAR_MASK
     melee: GEAR_PNG('melee'),
     sidearm: GEAR_PNG('sidearm'),
@@ -136,6 +137,7 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
     let tip = null;
     let toastTimer = 0;
     let helpOpen = false; // painel do "?" com os comandos
+    let wardrobeOpen = false;
 
     // ---------------- helpers de DOM ----------------
     function div(cls, text) {
@@ -170,9 +172,11 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
         const el = div('d11-slot' + (opts.small ? ' small' : ''));
         el.dataset.c = container;
         el.dataset.s = String(slot);
+        if (opts.key != null) el.classList.add('d11-quick-slot');
         // tecla de uso rapido: no canto do slot pequeno ou vazio; no slot cheio da grade, no lugar do emblema
         if (opts.key != null && (opts.small || !d)) el.appendChild(span('d11-key', String(opts.key)));
         if (!d) { el.classList.add('empty'); return el; }
+        if (d.metadata && d.metadata.d11Hidden) return hiddenSlot(el, container, slot, d.metadata.d11Searching, d.metadata.d11Auto);
 
         const def = defs()[d.item] || {};
         const t = TYPES[def.type] || [String(def.type || d.item || '?').charAt(0).toUpperCase(), def.type || 'Item'];
@@ -237,13 +241,44 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
         return el;
     }
 
-    // A tecla (1-5) que usa este slot: Config.HotbarSlots do whip_core (patch hotbar-slots: 1-3 nas armas do
-    // equipamento), ou, sem ele, os bolsos 1-5. null = nenhuma.
+    // Hidden slot while searching someone (metadata.d11Hidden, set by a search resource; inert without one): the
+    // server sends only "?" and, on the slot being searched, how long the search takes (d11Searching, ms). A click
+    // asks to search that slot (the server decides and times it). No drag, no menu; the bar survives re-renders.
+    // d11Auto: revealed by itself, no click (a container rather than a person).
+    const searchStarted = {};   // ['container:slot'] = { ms, at }
+    function hiddenSlot(el, container, slot, ms, auto) {
+        el.classList.add('filled', 'd11-hidden');
+        if (auto) el.classList.add('auto');
+        el.appendChild(span('d11-hidden-mark', '?'));
+        el.appendChild(span('d11-hidden-label', auto ? (ms ? T('Procurando') : '') : (ms ? T('Revistando') : T('Clique para revistar'))));
+        if (!auto) el.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || ms) return;
+            e.preventDefault();
+            el.classList.add('queued');
+            post('inspectReveal', { container, slot: Number(slot) });
+        });
+        const k = container + ':' + slot;
+        if (ms) {
+            const s = searchStarted[k] && searchStarted[k].ms === ms ? searchStarted[k] : (searchStarted[k] = { ms, at: Date.now() });
+            const bar = span('d11-hidden-bar');
+            bar.style.animationDuration = ms + 'ms';
+            bar.style.animationDelay = -Math.min(ms, Date.now() - s.at) + 'ms';
+            el.classList.add('searching');
+            el.appendChild(bar);
+        } else {
+            delete searchStarted[k];
+        }
+        return el;
+    }
+
     function keyOf(container, slot) {
-        const map = api.slotConfig && api.slotConfig.hotbar;
+        const config = api.slotConfig;
+        if (container === 'accessory' && slot === config?.electronicsSlot) return 'F5';
+        const map = config?.hotbar;
         for (let i = 1; i <= HOTBAR; i++) {
-            const t = map && (Array.isArray(map) ? map[i - 1] : map[String(i)]);
-            if (((t && t.container) || 'player') === container && ((t && t.slot) || i) === slot) return i;
+            const target = map && (Array.isArray(map) ? map[i - 1] : map[i]);
+            if (!target && i > 5) continue;
+            if ((target?.container || 'player') === container && (target?.slot || i) === slot) return i;
         }
         return null;
     }
@@ -402,47 +437,76 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
         return s;
     }
 
-    // Equipado: secao da ficha com dois blocos da faixa de acessorios do WHIP, sem nome embaixo (nome no hover):
-    //   Equipado = encaixes 1-5 + divisor + equipamento (17+), numa linha; Roupa (6-16, compacta, com o nome embaixo)
     function equipSection() {
-        const cfg = (api.slotConfig && api.slotConfig.accessorySlots) || [];
+        const cfg = api.slotConfig?.accessorySlots || [];
         if (!cfg.length) return null;
-        const sec = div('d11-equip');
         const base = cfg.filter((s) => s.slot < WORN_FROM);
-        const gear = cfg.filter((s) => s.slot >= GEAR_FROM);
-        const groups = [
-            [T('Equipado'), base.concat(gear), '', base.length && gear.length ? base.length : 0],
-            [T('Roupa'), cfg.filter((s) => s.slot >= WORN_FROM && s.slot < GEAR_FROM), ' worn', 0],
-        ];
-        for (const [title, list, cls, splitAt] of groups) {
-            if (!list.length) continue;
-            const head = div('d11-sec-head');
-            head.appendChild(div('d11-kicker', title));
-            let used = 0;
-            for (const s of list) if (actions.slotAt('accessory', s.slot)) used++;
-            head.appendChild(span('d11-chip', used + '/' + list.length));
-            sec.appendChild(head);
-            const row = div('d11-equip-row' + cls);
-            row.style.setProperty('--cols', String(list.length));
-            list.forEach((s, i) => {
-                const cell = div('d11-equip-cell' + (splitAt && i === splitAt ? ' split' : ''));
-                const el = slotEl('accessory', s.slot, { small: true, key: keyOf('accessory', s.slot) });
-                const svg = s.iconSvg || SLOT_ICONS[s.icon];
-                if (el.classList.contains('empty') && svg) {
-                    const ic = div('d11-equip-icon' + (svg.includes('d11-equip-png') ? ' png' : ''));
-                    ic.innerHTML = svg;
-                    el.appendChild(ic);
-                }
-                const label = s.label || T('Acessório');
-                cell.title = SHORT[label] || T(label);
-                cell.appendChild(el);
-                // roupa vazia nao tem icone: o nome fica embaixo
-                if (cls) cell.appendChild(span('d11-equip-label', cell.title));
-                row.appendChild(cell);
-            });
-            sec.appendChild(row);
+        const worn = cfg.filter((s) => s.slot >= WORN_FROM && s.slot < GEAR_FROM);
+        const electronicsSlot = api.slotConfig?.electronicsSlot;
+        const gear = cfg.filter((s) => s.slot >= GEAR_FROM && s.slot !== electronicsSlot);
+        const electronics = cfg.find((s) => s.slot === electronicsSlot);
+        if (electronics) {
+            const vestIndex = gear.findIndex((s) => s.icon === 'armour');
+            gear.splice(vestIndex < 0 ? gear.length : vestIndex + 1, 0, electronics);
+        }
+        const sec = div('d11-equip');
+        const accessories = equipmentGroup(T('Acessórios'), base);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'd11-wardrobe-toggle';
+        toggle.append(span('', T('Roupas')), span('d11-wardrobe-arrow', '›'));
+        toggle.lastChild.setAttribute('aria-hidden', 'true');
+        toggle.setAttribute('aria-expanded', String(wardrobeOpen));
+        toggle.setAttribute('aria-controls', 'd11-wardrobe');
+        toggle.addEventListener('click', () => {
+            wardrobeOpen = !wardrobeOpen;
+            render();
+            root.querySelector('.d11-wardrobe-toggle')?.focus({ preventScroll: true });
+        });
+        if (worn.length) accessories.firstChild.appendChild(toggle);
+        sec.appendChild(accessories);
+        if (gear.length) sec.appendChild(equipmentGroup(T('Equipamento'), gear, 'gear'));
+
+        if (worn.length) {
+            const drawer = equipmentGroup(T('Roupas'), worn, 'worn');
+            drawer.id = 'd11-wardrobe';
+            drawer.classList.add('d11-card', 'd11-wardrobe');
+            drawer.hidden = !wardrobeOpen;
+            sec.appendChild(drawer);
         }
         return sec;
+    }
+
+    function equipmentGroup(title, list, kind = '') {
+        const group = div('d11-equip-group');
+        const head = div('d11-sec-head');
+        head.appendChild(div('d11-kicker', title));
+        if (kind) {
+            const used = list.filter((s) => actions.slotAt('accessory', s.slot)).length;
+            head.appendChild(span('d11-chip', used + '/' + list.length));
+        }
+        group.appendChild(head);
+        const row = div('d11-equip-row ' + kind);
+        row.style.setProperty('--cols', String(list.length));
+        for (const s of list) {
+            const cell = div('d11-equip-cell');
+            const shortcut = keyOf('accessory', s.slot);
+            const el = slotEl('accessory', s.slot, { small: true, key: shortcut });
+            const icon = s.iconSvg || SLOT_ICONS[s.icon];
+            if (el.classList.contains('empty') && icon) {
+                const ic = div('d11-equip-icon' + (icon.includes('d11-equip-png') ? ' png' : ''));
+                ic.innerHTML = icon;
+                el.appendChild(ic);
+            }
+            const label = s.label || 'Acessório';
+            cell.title = SHORT[label] || T(label);
+            cell.appendChild(el);
+            if (kind) cell.appendChild(span('d11-equip-label', cell.title));
+            if (shortcut === 'F5') el.classList.add('d11-electronics');
+            row.appendChild(cell);
+        }
+        group.appendChild(row);
+        return group;
     }
 
     function pocketsCard() {
@@ -1195,6 +1259,8 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
     // ---------------- render ----------------
     function render() {
         hideTip();
+        if (!inv().open) wardrobeOpen = false;
+        const wardrobeScroll = root.querySelector('.d11-wardrobe:not([hidden])')?.scrollTop || 0;
         const left = div('d11-col d11-left');
         left.appendChild(shellHeader());
         left.appendChild(characterCard());
@@ -1204,6 +1270,8 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
         for (const c of externalCards()) right.appendChild(c);
 
         root.replaceChildren(left, right);
+        const drawer = root.querySelector('.d11-wardrobe');
+        if (drawer && wardrobeOpen) drawer.scrollTop = wardrobeScroll;
         // Ocultar HUD no porta-malas: as abas ficam quase invisiveis (style.css .pt-clear) para ver os objetos.
         mount.classList.toggle('pt-clear', !!(pt.on && pt.state.hud));
         if (menu) closeMenu();
@@ -1648,9 +1716,10 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
 
     function padJump(dir) {
         const list = menu ? [...menu.el.querySelectorAll('button, input')]
-            : [...mount.querySelectorAll('.d11-slot, .d11-shell button, .d11-shell input')];
+            : [...mount.querySelectorAll('.d11-slot, .d11-shell button, .d11-shell input, .d11-wardrobe-toggle')];
         let best = null, bestScore = Infinity;
         for (const el of list) {
+            if (!el.getClientRects().length) continue;
             const c = center(el);
             const dx = c.x - pad.x, dy = c.y - pad.y;
             const along = dir === 'right' ? dx : dir === 'left' ? -dx : dir === 'down' ? dy : -dy;
@@ -1725,6 +1794,7 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
             if (menu) return closeMenu();
             if (helpOpen) { helpOpen = false; return render(); }
             if (drag) return cancelDrag();
+            if (wardrobeOpen) { wardrobeOpen = false; return render(); }
             close();
         }
     }
@@ -1748,6 +1818,14 @@ export default function createRenderer({ api, mount, close, addStylesheet, signa
         render,
         notify,
         onNav,
+        onKey(e) {
+            if (e.key !== 'Escape' || !wardrobeOpen || drag || menu || helpOpen) return;
+            e.preventDefault();
+            wardrobeOpen = false;
+            render();
+            root.querySelector('.d11-wardrobe-toggle')?.focus({ preventScroll: true });
+            return true;
+        },
         onAnalog,
         padHints,
         isMidDrag: () => !!(drag && drag.active),

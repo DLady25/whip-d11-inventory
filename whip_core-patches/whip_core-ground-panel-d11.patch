@@ -1,22 +1,27 @@
+D11 (LGPL, like whip_core): open a bag lying on the ground in place (panel host 'ground').
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-ground-panel-d11.patch
+
+diff --git a/whip_core/server/panels.lua b/whip_core/server/panels.lua
+index 99e2c0b..0284d19 100644
 --- a/whip_core/server/panels.lua
 +++ b/whip_core/server/panels.lua
-@@ -248,7 +248,9 @@
+@@ -248,7 +248,9 @@ local function panelHost(source, container, slot, sd)
          source    = source,
          container = container,
          slot      = slot,
 -        addr      = { kind = 'player', id = source, sub = container, slot = slot },
-+        -- D11: uma bolsa no chao e host com container 'ground' e slot = id da pilha (GroundItems).
++        -- D11: a bag on the ground is a host with container 'ground' and slot = the pile's id (GroundItems).
 +        addr      = container == 'ground' and { kind = 'ground', id = slot }
 +            or { kind = 'player', id = source, sub = container, slot = slot },
          item      = sd.item,
          amount    = sd.amount,
          metadata  = sd.metadata or {},
-@@ -801,6 +803,22 @@
+@@ -802,6 +804,22 @@ function Panels.resolveHost(source, session)
          return sd.metadata ~= nil and sd.metadata.uid == h.uid
      end
  
-+    -- D11: no chao, a pilha tem de estar ali, parada e ao alcance. Pegada pelo proprio jogador, o painel a segue
-+    -- para os bolsos (busca pelo uid abaixo); levada por outro, longe ou no ar, some para este painel.
++    -- D11: on the ground, the pile must still be there, at rest and in reach. Picked up by the player, the panel
++    -- follows it into the pockets (uid search below); taken by someone else, far or in the air, it is gone.
 +    if h.container == 'ground' then
 +        local g = GroundItems.getById(h.slot)
 +        if g and not g.flight and isHost(g)
@@ -34,7 +39,7 @@
      local slotData = Inventory.getSlot(player.inventory, h.container, h.slot)
      if not isHost(slotData) then
          -- Follow it around the player's own pockets: a bag dragged to another slot is the same bag,
-@@ -914,13 +932,21 @@
+@@ -915,13 +933,21 @@ function Panels.persistToHost(source, session, asReply)
          newMeta[session.host.storageKey] = session.items or {}
      end
  
@@ -42,7 +47,7 @@
 -        host.item, host.amount, newMeta)
 +    local stored
 +    if host.container == 'ground' then
-+        -- D11: bolsa no chao. Grava na pilha (write-through no banco, redesenhada para quem esta perto).
++        -- D11: a bag on the ground. Written to the pile (write-through to the database, redrawn for whoever is near).
 +        local okG, whyG = GroundItems.setItem(host.slot, host.item, host.amount, newMeta)
 +        if not okG then return false, whyG end
 +        stored = GroundItems.getById(host.slot)
@@ -59,23 +64,24 @@
      local after = stored and projectHost(reg, session.host.storageKey,
          panelHost(source, host.container, host.slot, stored))
      session.base = after and snapshotItems(after) or nil
-@@ -1293,6 +1319,46 @@
+@@ -1324,6 +1350,46 @@ end
+ -- Panel moves are the panel store kind's beforeMove hook in stores.lua, reached through storeMove
  -- like any other move.
  
- -- ============================================
-+-- D11: abrir item-painel que esta no chao (bolsa largada, como o dropcontainer do ox_inventory D12)
 +-- ============================================
-+-- O renderer pede pelo id da pilha. Ao alcance, parada, e so um jogador por vez: dois paineis sobre a mesma pilha
-+-- gravariam um por cima do outro.
++-- D11: open a panel item lying on the ground (a dropped bag)
++-- ============================================
++-- The renderer asks by the pile's id. In reach, at rest, and one player at a time: two panels on the same pile
++-- would write over each other.
 +SecureEvent('whip_core:server:openGroundPanel', {
 +    rateLimit = 500,
 +    params = { {'groundItemId', 'id'} },
 +}, function(source, player, groundItemId)
 +    if not player.inventory then return end
 +    local g = GroundItems.getById(groundItemId)
-+    if not g or g.flight then return false, 'O item não existe mais' end
++    if not g or g.flight then return false, 'That item is gone' end
 +    if not IsPlayerNear(source, g.x, g.y, g.z, (Config.GroundItemPickupRange or 2.0) + 2.0) then
-+        return false, 'Longe demais'
++        return false, 'Too far away'
 +    end
 +
 +    local def = Config.Items[g.item]
@@ -86,23 +92,22 @@
 +            if list[g.item] then opener = list[g.item] break end
 +        end
 +    end
-+    if not opener then return false, 'Isso não abre' end
++    if not opener then return false, 'That does not open' end
 +
 +    for src, mine in pairs(Panels._sessions) do
 +        if src ~= source then
 +            for _, s in pairs(mine) do
 +                if s.host and s.host.container == 'ground' and s.host.slot == groundItemId then
-+                    return false, 'Outra pessoa está mexendo nisso'
++                    return false, 'Someone else is using that'
 +                end
 +            end
 +        end
 +    end
 +
-+    Log.ensureUid(g)   -- o painel segue a bolsa pelo uid se ela for pega (Panels.resolveHost)
++    Log.ensureUid(g)   -- the panel follows the bag by its uid if it is picked up (Panels.resolveHost)
 +    opener(source, player, g, 'ground', groundItemId)
 +end)
 +
-+-- ============================================
+ -- ============================================
  -- OpenPanel Close Event (client → server)
  -- ============================================
- 

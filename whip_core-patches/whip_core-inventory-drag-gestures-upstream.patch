@@ -1,11 +1,11 @@
-whip_core: inventory gestures (WHIPFX/whip_core#65, branch feat/inventory-drag-gestures), cumulative diff over v1.1.0 (14a88af).
+whip_core: inventory gestures (WHIPFX/whip_core#65, branch feat/inventory-drag-gestures), rebased on v1.6.3.
 Apply inside whip_core: git apply <this file>  (or patch -p1 <).
 
 diff --git a/client/ground.lua b/client/ground.lua
-index 02fa2ea..6f140e7 100644
+index fd08f05..3570f4f 100644
 --- a/client/ground.lua
 +++ b/client/ground.lua
-@@ -980,11 +980,30 @@ local function blocked(x1, y1, z1, x2, y2, z2, ped)
+@@ -1009,11 +1009,30 @@ local function blocked(x1, y1, z1, x2, y2, z2, ped)
      return hit == 1, at
  end
  
@@ -36,7 +36,7 @@ index 02fa2ea..6f140e7 100644
      local p = GetEntityCoords(ped)            -- the pelvis, about 1 m up
      local heading = GetEntityHeading(ped)
      local chest, knee = p.z + 0.3, p.z - 0.5
-@@ -1029,13 +1048,21 @@ end
+@@ -1058,13 +1077,21 @@ end
  -- opId rides along on all three: the NUI opens an optimistic operation for every ground
  -- gesture, and the server echoes the id on refusal so the revert unwinds exactly that
  -- gesture (storeMove's contract).
@@ -435,12 +435,12 @@ index 0000000..0cda8d3
 +    end)
 +end)
 diff --git a/config.lua b/config.lua
-index 6e1e50c..55b957e 100644
+index 5cdbfaa..784f709 100644
 --- a/config.lua
 +++ b/config.lua
-@@ -1394,6 +1394,19 @@ Config.GroundItemPickupRange = 2.0     -- How close before dropped items show in
- Config.GroundItemStreamRange = 100.0   -- How far away dropped items still appear in the world (door lock changes ride this too: keep it 50 or more)
- Config.PlaceItemRange        = 10.5    -- How far away you can set an item down (metres, from the camera)
+@@ -1422,6 +1422,19 @@ Config.PlaceItemRange        = 10.5    -- How far away you can set an item down
+ -- any way: a shop, a job, an admin, a pick up, another player. `removed` false shows only what they get.
+ Config.ItemNotices = { enabled = true, removed = true }
  
 +-- Two inventory gestures (client/inventory_gestures.lua), extras on top of clicking Use, the use keys, a drag onto
 +-- Nearby and shift-click, which always work. Each on its own; false leaves the gesture doing nothing. A script can
@@ -520,10 +520,10 @@ index b4ff946..79f7596 100644
  
  **`render()`** is the one you must have. It draws everything from `api.inv`, and whip calls it whenever
 diff --git a/fxmanifest.lua b/fxmanifest.lua
-index b10011f..2f078d3 100644
+index 4f0a85a..9ef8831 100644
 --- a/fxmanifest.lua
 +++ b/fxmanifest.lua
-@@ -313,6 +313,8 @@ client_scripts {
+@@ -334,6 +334,8 @@ client_scripts {
      'client/zones.lua',
      'client/doors.lua',
      'client/ground.lua',
@@ -533,7 +533,7 @@ index b10011f..2f078d3 100644
      'client/interior_rooms.lua',
      'client/viewport_room.lua',
 diff --git a/html/css/inventory.css b/html/css/inventory.css
-index 22b341b..6a829e2 100644
+index ca53c4d..4376d03 100644
 --- a/html/css/inventory.css
 +++ b/html/css/inventory.css
 @@ -1893,3 +1893,54 @@ html[data-input="pad"] #inv-split-panel .inv-split-input-row { padding-block: 0.
@@ -798,7 +798,7 @@ index 7953c93..22c2c99 100644
      nuiCallback, getItemDefs, itemImageUrl, setItemImage, whenMet, decodeTextEntities,
  };
 diff --git a/html/js/inventory.js b/html/js/inventory.js
-index 0281d2f..8ab921a 100644
+index c3b2aac..0dabb42 100644
 --- a/html/js/inventory.js
 +++ b/html/js/inventory.js
 @@ -14,6 +14,8 @@ import {
@@ -874,10 +874,10 @@ index 0281d2f..8ab921a 100644
      document.removeEventListener('mouseup', onDragEnd);
      if (dragItem) dragItem.classList.remove('dragging');
 diff --git a/shared/config_schema.lua b/shared/config_schema.lua
-index 22e71cb..1d2359c 100644
+index f384d1a..9b20b5f 100644
 --- a/shared/config_schema.lua
 +++ b/shared/config_schema.lua
-@@ -489,6 +489,20 @@ ConfigSchema = {
+@@ -517,6 +517,20 @@ ConfigSchema = {
              { path = 'PlaceItemRange', type = 'number', min = 1, max = 20, step = 0.5, unit = 'm',
                label = 'Placing reach',
                help = 'How far from the camera a player can set an item down.' },
@@ -899,10 +899,10 @@ index 22e71cb..1d2359c 100644
                label = 'Drop pile limit',
                help = 'When a lot of items land on the ground at once (a big drop, or a full inventory spilling over), each stack becomes its own pile. This is the most piles one drop can make: past it, the items are shared out between that many piles, so the ground is not covered in them.' },
 diff --git a/types/client.lua b/types/client.lua
-index 8445273..36f88f2 100644
+index abd213e..2b83224 100644
 --- a/types/client.lua
 +++ b/types/client.lua
-@@ -124,6 +124,27 @@ function whip_core:UnblockHands(id) end
+@@ -132,6 +132,27 @@ function whip_core:UnblockHands(id) end
  ---@return string? label
  function whip_core:AreHandsBlocked(what) end
  

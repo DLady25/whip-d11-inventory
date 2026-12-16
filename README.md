@@ -1,13 +1,13 @@
 # D11 Inventory for WHIP
 
-> **Installing?** Follow [INSTALL.md](INSTALL.md) (English and Português): the whole D11 set on a stock whip_core
-> 1.2.0, step by step, with the patch order, server.cfg and what to check in the console.
+> **Installing?** Follow [INSTALL.md](INSTALL.md) (English and Português): step by step, with the patch order,
+> server.cfg and what to check in the console. **Version 2.1 is made for whip_core 1.6.3** (2.0.x was for 1.2.0).
 
 The inventory we run on District 11 (D11), built on [WHIP](https://github.com/WHIPFX/whip_core)'s own inventory
 core. The renderer only draws: state, weights, rules and the server stay whip_core's, and every gesture goes through
 `api.actions` (whip_core `docs/nui-inventory.md`). Version 2 adds the **physical trunk and physical ground**
-(`d11_ptrunk`), built into the inventory, each one switchable on its own. Built for whip_core 1.2.0: every patch below
-applies cleanly to a stock 1.2.0.
+(`d11_ptrunk`), built into the inventory, each one switchable on its own. Built for whip_core 1.6.3: every patch below
+applies cleanly, with no fuzz, to a stock 1.6.3 (tag `v1.6.3`).
 
 It depends on WHIP only (whip_core, whip_gunny, oxmysql). Nothing from our server comes with it: no shops, no
 clothing packs, no vehicle packs. The trunk profiles for ONX and NoPixel cars are plain data, used only when those
@@ -22,7 +22,7 @@ cars exist.
 
 | Resource | What it does |
 | --- | --- |
-| `d11_inventory` | Our inventory look as a WHIP renderer: a character card (name, account, cash, items, load), an "Equipped" section for the accessory strip (with optional radio, vest and weapon slots), pockets (slots 1-5 marked with their use key) and open bags as tabs, a "Nearby" ground panel, glovebox / boot / stash / ignition, full gamepad support. **Drag an item onto your character** (the real one, in the world: it gets an outline in the theme colour) to use or equip it. **Drag an item out of the window** to drop it from your hand: on foot you put it down, in a vehicle you wind the window down and toss it out (while moving too), and it falls with physics where it lands. |
+| `d11_inventory` | Our inventory look as a WHIP renderer: a character card (name, account, cash, items, load), an "Equipped" section for the accessory strip (with optional radio, vest and weapon slots), pockets (slots 1-5 marked with their use key) and open bags as tabs, a "Nearby" ground panel, glovebox / boot / stash / ignition, full gamepad support. With whip-d11-clothing, the worn clothes open in a **Clothes** drawer beside the card. **Drag an item onto your character** (the real one, in the world: it gets an outline in the theme colour) to use or equip it. **Drag an item out of the window** to drop it from your hand: on foot you put it down, in a vehicle you wind the window down and toss it out (while moving too), and it falls with physics where it lands. |
 | `d11_bags` | Backpacks (`d11_bags_t1`, `d11_bags_t2`, `d11_bags_t3`), a paper bag (`d11_bags_paper`) and boxes (`d11_bags_box_t1`, `_t2`, `_t3`: 18 / 32 / 46 slots) as inventory panels: open them from your pockets, straight from the ground or inside a trunk, close a tab with its x, the bag being filled is highlighted. Bags are inventory only: they are not drawn on the player (`prop` is the model on the ground). The boxes use WHIP's default icon. |
 | `d11_ptrunk` | **Physical trunk and ground.** "View trunk" shows the boot from behind the car with every item as a prop with physics: move, turn, stack, drop on the ground, drag to bags and pockets, light, grid, orbit camera. Items on the ground become physics objects while the inventory is open. A car with no calibrated area opens the plain trunk. Ships a **starter pack of vehicle profiles** (121 GTA V, 63 ONX, 21 NoPixel cars), a calibration wizard and `/ptrunkexport` to share yours. See `d11_ptrunk/README.md`. |
 | `d11_attachments` | Weapon attachments in your hands: right-click a whip_gunny weapon, **Acessórios** (Attachments), and the character raises it in an inspect pose with a marker per mount point (sight, muzzle, barrel, grip, flashlight). Attach / remove from what you carry, no workbench needed. Same `metadata.attachments` as gunny's bench. |
@@ -92,8 +92,9 @@ settings and blocks (`Config.InventoryDragToBody`, `InventoryDragOutDrops`, `Inv
 
 The accessory strip takes as many slots as you want, each one limited to the items you list
 (`exports.whip_core:RegisterAccessorySlot`, enforced on the server). `d11_inventory` ships five: **Radio**, **Vest**
-(`armour`), **Melee**, **Sidearm/SMG** and **Rifle** (whip_gunny items). They show in the "Equipped" row after a thin
-divider; names on hover, a line icon while empty. A weapon in one of them is drawn and used like one in the pockets.
+(`armour`), **Melee**, **Sidearm/SMG** and **Rifle** (whip_gunny items). They show in the "Equipment" group of the
+character card, each with its name and a line icon while empty. A weapon in one of them is drawn and used like one in
+the pockets. Icons: `radio`, `armour`, `melee`, `sidearm`, `rifle`, `tablet`, `phone`, `cash`, `vehicle_key`.
 
 ```lua
 D11Inventory.GearSlots = {
@@ -111,7 +112,8 @@ Config.MaxWeight      = { player = 80.0, accessory = 25.0 }
 ```
 
 Slots 17 and up are drawn as equipment, so keep yours there (without whip-d11-clothing, 6-16 just stay unused).
-`D11Inventory.GearSlots = {}` turns them off.
+`D11Inventory.GearSlots = {}` turns them off. A sixth slot (say, a tablet at 22) needs `accessory = 22`; `config.lua`
+has the example.
 
 ### The inventory in the world
 
@@ -146,7 +148,7 @@ portuguese)`). Item names that come from WHIP itself follow WHIP's own language.
 
 ## Requirements
 
-- whip_core 1.2.0 (the patches are made for it).
+- whip_core 1.6.3 (the patches are made for it). On whip_core 1.2.0, stay on version 2.0.1 of this package.
 - whip_gunny, for d11_attachments and magazines.
 - oxmysql, for d11_ptrunk (it creates its two tables on start).
 - Optional: `whip_theme_d12`, our WHIP theme. d11_attachments reads its tokens and falls back to the same colours without it.
@@ -179,6 +181,29 @@ Restart whip_core after applying a patch. To try the renderer without the cfg li
   not need it.
 - Bags follow WHIP's weight rules: the bag weighs 1 / 1.5 / 2 kg plus its contents, with an inside limit of
   15 / 25 / 40 kg and 15 / 20 / 25 slots; the paper bag has 5 slots, 1 kg. Edit `d11_bags/config.lua`.
+
+## Changes
+
+**2.1.0** (whip_core 1.6.3)
+- Every patch in `whip_core-patches/` remade for a stock whip_core 1.6.3 (they apply with no fuzz), with English
+  comments and messages. The hotbar, store-panel and item-prop-amount patches had to change: on 1.6.3 the ground model
+  is loaded through `Inventory.loadItemProp`, which now takes the pile's count too.
+- `d11_inventory` 2.1.0: the character card shows **Accessories** and **Equipment** groups, and the worn clothes moved to
+  a **Clothes** drawer (button on the card, Esc closes it, gamepad reachable); quick-use slots are outlined; new `tablet`
+  slot icon; FiveM Enhanced ready (`nui_callback_strict_mode 'false'`); hidden "?" slots for a search resource
+  (`metadata.d11Hidden`, a click raises the local event `d11_inventory:inspectReveal`), inert without one.
+- `d11_ptrunk` 1.0.2: vans with no lid (boxville, burrito...) count as open when their rear doors are, so their props
+  show from outside without opening the inventory; trunk light the same. Profiles load again after the character
+  does. Ground piles are filtered by routing bucket when the core tags them. Scene cars (a local, non-networked car, e.g.
+  one shown inside a garage interior): `OpenSceneTrunk` / `SceneTrunkItems` (server), `EnterSceneTrunk`,
+  `ShowSceneAmbient` / `HideSceneAmbient` (client). A trunk with the vehicle data `d11_trunk_forced = true` opens with
+  the car locked. FiveM Enhanced ready.
+- `d11_bags` 1.0.0 and `d11_attachments` 1.0.0: unchanged (English README for d11_attachments).
+
+**Upgrading from 2.0.x:** update whip_core to 1.6.3 first (a fresh 1.6.3 has none of the old patches), then apply the
+patches of this version in the order above. Nothing changes in the database.
+
+**2.0.1** `d11_ptrunk` speaks English (pt-BR with `setr d11_locale pt-BR`). **2.0.0** physical trunk and ground built in.
 
 ## License
 

@@ -1,11 +1,14 @@
 fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
+-- FiveM Enhanced turns NUI callback strict mode on by default; the inventory renderer runs on whip_core's page
+-- and calls these callbacks.
+nui_callback_strict_mode 'false'
 
 name 'd11_inventory'
 description 'Inventario D11 do WHIP (renderer: so desenha; estado, regras e servidor seguem no whip_core).'
 author 'D11'
-version '2.0.0'
+version '2.1.0'
 
 -- Ativar: setr whip_inventory_renderer d11_inventory (server.cfg) ou Config.InventoryRenderer.
 -- whip_core importa https://cfx-nui-d11_inventory/renderer.js (docs/nui-inventory.md).

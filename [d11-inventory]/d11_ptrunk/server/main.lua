@@ -9,12 +9,13 @@ local W = exports.whip_core
 local holder = {}   -- [vehicleId] = src no modo fisico
 local held = {}     -- [src] = { vehicleId, missingSince }
 local poses = {}    -- [vehicleId] = { [key] = { item, x, y, z, yaw, pitch, roll } }, carregado sob demanda
+local scene = {}    -- [vehicleId] = vector3: a scene car (local on the client, no netId), e.g. one parked in a garage interior
 
 local function release(src)
     local h = held[src]
     if not h then return end
     held[src] = nil
-    if holder[h.vehicleId] == src then holder[h.vehicleId] = nil end
+    if holder[h.vehicleId] == src then holder[h.vehicleId] = nil; scene[h.vehicleId] = nil end
 end
 
 --- O carro por netId, conferido contra o vehicleId que o cliente mandou.
@@ -55,8 +56,8 @@ local function trunkItems(vehicleId)
     local store = W:StoreRead({ kind = 'vehicle', id = vehicleId, sub = 'trunk' })
     local known = posesOf(vehicleId)
     local list = {}
-    for slot, it in pairs(type(store) == 'table' and store.items or {}) do
-        slot = tonumber(slot)
+    for slot0, it in pairs(type(store) == 'table' and store.items or {}) do
+        local slot = tonumber(slot0)
         if type(it) == 'table' and it.item and slot then
             local key = keyOf(slot, it)
             local pose = known[key]
@@ -100,8 +101,10 @@ local function onOpen(src, _, net, vehicleId)
     if busy and busy ~= src and not GetPlayerName(busy) then holder[vehicleId], busy = nil, nil end
     local physical = not busy or busy == src
 
-    -- O WHIP confere distancia, trava do carro e se o jogador ja tem outra tela aberta.
-    local ok, why = W:OpenStore(src, { kind = 'vehicle', id = vehicleId, sub = 'trunk' })
+    -- WHIP checks distance, the car's lock and whether the player has another screen open. A trunk forced open (another
+    -- resource sets the vehicle data 'd11_trunk_forced' = true) opens with the car locked.
+    local forced = W:GetVehicleData(vehicleId, 'd11_trunk_forced') == true
+    local ok, why = W:OpenStore(src, { kind = 'vehicle', id = vehicleId, sub = 'trunk' }, forced and { skipAccess = true } or nil)
     if not ok then return { ok = false, reason = why } end
     if not physical then return { ok = true, physical = false } end
 
@@ -111,6 +114,30 @@ local function onOpen(src, _, net, vehicleId)
     prunePoses(vehicleId, store)
     return { ok = true, physical = true, items = items }
 end
+
+--- Scene car (local on the client, no netId): the owning resource already checked who may and opened the trunk store
+--- (e.g. a car parked in a garage interior). From here on it is the same physical mode, with the car at `pos`.
+exports('OpenSceneTrunk', function(src, vehicleId, pos)
+    vehicleId = tonumber(vehicleId)
+    if type(pos) == 'table' and tonumber(pos.x) then pos = vector3(pos.x + 0.0, pos.y + 0.0, pos.z + 0.0) end
+    if not vehicleId or type(pos) ~= 'vector3' then return { ok = false } end
+    if held[src] and held[src].vehicleId ~= vehicleId then release(src) end
+    local busy = holder[vehicleId]
+    if busy and busy ~= src and not GetPlayerName(busy) then holder[vehicleId], busy = nil, nil end
+    if busy and busy ~= src then return { ok = true, physical = false } end
+    holder[vehicleId], scene[vehicleId] = src, pos
+    held[src] = { vehicleId = vehicleId }
+    local items, store = trunkItems(vehicleId)
+    prunePoses(vehicleId, store)
+    return { ok = true, physical = true, items = items }
+end)
+
+--- A scene car's trunk items, to show only (the owning resource already checked who may see them).
+exports('SceneTrunkItems', function(vehicleId)
+    vehicleId = tonumber(vehicleId)
+    if not vehicleId then return {} end
+    return (trunkItems(vehicleId))
+end)
 
 local function onClose(src, _, vehicleId)
     local h = held[src]
@@ -137,19 +164,29 @@ local function onPose(src, _, vehicleId, key, x, y, z, yaw, pitch, roll)
         { vehicleId, key, item, x, y, z, yaw, pitch, roll })
 end
 
---- O carro do modo fisico de quem pediu, ou nil.
-local function heldVehicle(src, vehicleId)
-    if holder[vehicleId] ~= src then return nil end
+--- Where the physical mode's car is (the networked one or the scene car), or nil.
+local function carPos(vehicleId)
+    if scene[vehicleId] then return scene[vehicleId] end
     local snap = W:GetVehicle(vehicleId)
     local veh = snap and snap.netId and NetworkGetEntityFromNetworkId(snap.netId)
     if not veh or veh == 0 or not DoesEntityExist(veh) then return nil end
-    return veh
+    return GetEntityCoords(veh)
+end
+
+--- Where the asking player's physical-mode car is, or nil.
+local function heldVehicle(src, vehicleId)
+    if holder[vehicleId] ~= src then return nil end
+    return carPos(vehicleId)
 end
 
 --- O ponto no chao serve: perto do carro (a area fica na frente do porta-malas) e do jogador.
-local function groundSpotOk(src, veh, at)
-    return #(GetEntityCoords(veh) - at) <= Config.GroundReach + 1.0 and #(GetEntityCoords(GetPlayerPed(src)) - at) <= 8.0
+local function groundSpotOk(src, pos, at)
+    return #(pos - at) <= Config.GroundReach + 1.0 and #(GetEntityCoords(GetPlayerPed(src)) - at) <= 8.0
 end
+
+--- A ground item in the player's world (routing bucket): instanced interiors share coordinates. A stock whip_core
+--- does not tag piles with a bucket; then every pile counts as in the same world.
+local function sameWorld(src, g) return g.bucket == nil or tonumber(g.bucket) == GetPlayerRoutingBucket(src) end
 
 local FROM = { trunk = true, player = true, accessory = true }
 
@@ -161,7 +198,7 @@ local function onPanelToGround(src, _, vehicleId, panelId, slot, x, y, z, headin
     local veh = heldVehicle(src, vehicleId)
     local at = vector3(x, y, z)
     if not veh then return false end
-    if not groundSpotOk(src, veh, at) then return false, 'Longe demais.' end
+    if not groundSpotOk(src, veh, at) then return false, L('Too far away.', 'Longe demais.') end
     local addr = { kind = 'panel', id = panelId, owner = src, slot = slot }
     local taken, why = W:StoreTake(addr, nil, 'd11_ptrunk: largar no chao (da bolsa)')
     if not taken then return false, why end
@@ -177,7 +214,7 @@ local function onToGround(src, _, vehicleId, from, slot, x, y, z, heading)
     local veh = heldVehicle(src, vehicleId)
     local at = vector3(x, y, z)
     if not veh or not FROM[from] then return false end
-    if not groundSpotOk(src, veh, at) then return false, 'Longe demais.' end
+    if not groundSpotOk(src, veh, at) then return false, L('Too far away.', 'Longe demais.') end
     local addr = from == 'trunk' and { kind = 'vehicle', id = vehicleId, sub = 'trunk', slot = slot }
         or { kind = 'player', id = src, sub = from, slot = slot }
     local taken, why = W:StoreTake(addr, nil, 'd11_ptrunk: largar no chao')
@@ -194,13 +231,12 @@ end
 --- Itens no chao perto do carro do modo fisico (para pegar com o mouse e guardar no porta-malas).
 local function onGroundNear(src, _, vehicleId)
     if holder[vehicleId] ~= src then return {} end
-    local snap = W:GetVehicle(vehicleId)
-    local veh = snap and snap.netId and NetworkGetEntityFromNetworkId(snap.netId)
-    if not veh or veh == 0 or not DoesEntityExist(veh) then return {} end
+    local pos = carPos(vehicleId)
+    if not pos then return {} end
     local out = {}
-    for _, g in ipairs(W:GetGroundItemsNearby(GetEntityCoords(veh), Config.GroundReach) or {}) do
-        out[#out + 1] = { id = g.id, item = g.item, amount = g.amount, x = g.x, y = g.y, z = g.z, heading = g.heading,
-            placed = g.placed, rx = g.rx, ry = g.ry, flight = g.flight }
+    for _, g in ipairs(W:GetGroundItemsNearby(pos, Config.GroundReach) or {}) do
+        if sameWorld(src, g) then out[#out + 1] = { id = g.id, item = g.item, amount = g.amount, x = g.x, y = g.y, z = g.z, heading = g.heading,
+            placed = g.placed, rx = g.rx, ry = g.ry, flight = g.flight } end
         if #out >= 40 then break end
     end
     return out
@@ -211,12 +247,11 @@ end
 local function onFromGround(src, _, vehicleId, groundId)
     if holder[vehicleId] ~= src then return false end
     local g = W:GetGroundItem(groundId)
-    local snap = W:GetVehicle(vehicleId)
-    local veh = snap and snap.netId and NetworkGetEntityFromNetworkId(snap.netId)
-    if not g or not veh or veh == 0 or not DoesEntityExist(veh) then return false, L('That item is not on the ground any more.', 'Esse item não está mais no chão.') end
+    local pos = carPos(vehicleId)
+    if not g or not pos or not sameWorld(src, g) then return false, L('That item is not on the ground any more.', 'Esse item não está mais no chão.') end
     local at = vector3(g.x, g.y, g.z)
-    if #(GetEntityCoords(veh) - at) > Config.GroundReach + 1.0 or #(GetEntityCoords(GetPlayerPed(src)) - at) > 8.0 then
-        return false, 'Longe demais.'
+    if #(pos - at) > Config.GroundReach + 1.0 or #(GetEntityCoords(GetPlayerPed(src)) - at) > 8.0 then
+        return false, L('Too far away.', 'Longe demais.')
     end
     if not W:DeleteGroundItem(groundId) then return false, L('That item is not on the ground any more.', 'Esse item não está mais no chão.') end
     local slot = W:StoreGive({ kind = 'vehicle', id = vehicleId, sub = 'trunk' }, g.item, g.amount, g.metadata,
@@ -235,8 +270,8 @@ local function onGroundAround(src)
     if ped == 0 then return {} end
     local out = {}
     for _, g in ipairs(W:GetGroundItemsNearby(GetEntityCoords(ped), Config.GroundFree.reach) or {}) do
-        out[#out + 1] = { id = g.id, item = g.item, amount = g.amount, x = g.x, y = g.y, z = g.z, heading = g.heading,
-            placed = g.placed, rx = g.rx, ry = g.ry, flight = g.flight }
+        if sameWorld(src, g) then out[#out + 1] = { id = g.id, item = g.item, amount = g.amount, x = g.x, y = g.y, z = g.z, heading = g.heading,
+            placed = g.placed, rx = g.rx, ry = g.ry, flight = g.flight } end
         if #out >= 40 then break end
     end
     return out
@@ -278,7 +313,7 @@ end
 local function onGroundTake(src, _, groundId, to, slot)
     local g = W:GetGroundItem(groundId)
     if not g then return false, L('That item is not on the ground any more.', 'Esse item não está mais no chão.') end
-    if not nearPed(src, vector3(g.x, g.y, g.z), Config.GroundFree.reach + 1.0) then return false, 'Longe demais.' end
+    if not nearPed(src, vector3(g.x, g.y, g.z), Config.GroundFree.reach + 1.0) then return false, L('Too far away.', 'Longe demais.') end
     local addr = openStoreAddr(src, to)
     if not addr then return false end
     if not W:DeleteGroundItem(groundId) then return false, L('That item is not on the ground any more.', 'Esse item não está mais no chão.') end
@@ -543,8 +578,8 @@ RegisterCommand('ptrunkimport', function(src)
     local total = { camera = 0, spawn = 0, light = 0 }
     local skipped = 0
     local function take(kind, map)
-        for hash, data in pairs(type(map) == 'table' and map or {}) do
-            hash = math.tointeger(tonumber(hash))
+        for hash0, data in pairs(type(map) == 'table' and map or {}) do
+            local hash = math.tointeger(tonumber(hash0))
             local clean = hash and type(data) == 'table' and CLEAN[kind](data)
             if clean then
                 storeProfile(kind, hash, clean, nil)
@@ -723,7 +758,7 @@ Whip.register(function()
 end)
 
 -- ------------------------------------------------------------------ /ptrunkpreflight (admin ou console)
--- Confere a instalacao: resources, convars, os patches do whip_core (docs/patches, lidos do arquivo), as tabelas e os
+-- Confere a instalacao: resources, convars, os patches do whip_core (whip_core-patches, lidos do arquivo), as tabelas e os
 -- perfis. Problema = algo nao funciona; aviso = uma parte fica sem (o resto funciona).
 local PATCHES = {
     { 'trunk-opener', 'client/vehicle_prompts.lua', 'whip_trunk_opener', true },
@@ -755,7 +790,7 @@ RegisterCommand('ptrunkpreflight', function(src)
         for _, p in ipairs(PATCHES) do
             local src2 = LoadResourceFile('whip_core', p[2]) or ''
             check(src2:find(p[3], 1, true) ~= nil, 'patch ' .. p[1],
-                (L('patch %s missing in whip_core/%s (whip_core-patches/whip_core-%s-d11.patch)', 'patch %s ausente em whip_core/%s (docs/patches/whip_core-%s-d11.patch)')):format(p[1], p[2], p[1]:match('^%S+')), p[4])
+                (L('patch %s missing in whip_core/%s (whip_core-patches/whip_core-%s-d11.patch)', 'patch %s ausente em whip_core/%s (whip_core-patches/whip_core-%s-d11.patch)')):format(p[1], p[2], p[1]:match('^%S+')), p[4])
         end
         for _, t in ipairs({ 'd11_ptrunk_pose', 'd11_ptrunk_profiles' }) do
             local ok = pcall(MySQL.scalar.await, ('SELECT COUNT(*) FROM `%s`'):format(t))

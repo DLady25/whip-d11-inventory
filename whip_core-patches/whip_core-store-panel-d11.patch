@@ -1,23 +1,26 @@
-# whip_core-store-panel-d11 (LGPL, como o whip_core): abrir bolsa/caixa (RegisterPanelItem) dentro de um store
-# aberto (porta-malas, stash), como o host 'ground' do whip_core-ground-panel-d11. Host container 'store' + store
-# { kind, id, sub }; evento whip_core:server:openStorePanel(storeId, slot); peso contra o store; Stores.setItemMetadataAt.
-# Aplicar a partir de resources/:  patch -p1 < whip_core-store-panel-d11.patch   (backup: _backups/whip_core-store-panel-20261116)
+D11 (LGPL, like whip_core): open a bag or box (RegisterPanelItem) inside an open store (trunk, stash), like the
+'ground' host of whip_core-ground-panel-d11. Host container 'store' + store { kind, id, sub }; event
+whip_core:server:openStorePanel(storeId, slot); weight against the store; Stores.setItemMetadataAt.
+For whip_core 1.6.3. Apply from resources/ after the ground-panel patch: patch -p1 < whip_core-store-panel-d11.patch
+
+diff --git a/whip_core/server/panels.lua b/whip_core/server/panels.lua
+index 0284d19..b2b4812 100644
 --- a/whip_core/server/panels.lua
 +++ b/whip_core/server/panels.lua
-@@ -242,21 +242,42 @@
+@@ -242,21 +242,42 @@ end
  ---@param container string  the pocket
  ---@param slot number
  ---@param sd table  the slot's contents
-+---@param store table|nil  D11: { kind, id, sub } do store quando container = 'store'
++---@param store table|nil  D11: the store's { kind, id, sub } when container = 'store'
  ---@return table host
 -local function panelHost(source, container, slot, sd)
 +local function panelHost(source, container, slot, sd, store)
 +    local addr
 +    if container == 'ground' then
-+        -- D11: uma bolsa no chao e host com container 'ground' e slot = id da pilha (GroundItems).
++        -- D11: a bag on the ground is a host with container 'ground' and slot = the pile's id (GroundItems).
 +        addr = { kind = 'ground', id = slot }
 +    elseif container == 'store' and store then
-+        -- D11 (whip_core-store-panel-d11): bolsa dentro de um store (porta-malas, stash), container 'store'.
++        -- D11 (store-panel patch): a bag inside a store (trunk, stash), container 'store'.
 +        addr = { kind = store.kind, id = store.id, sub = store.sub, slot = slot }
 +    else
 +        addr = { kind = 'player', id = source, sub = container, slot = slot }
@@ -26,7 +29,7 @@
          source    = source,
          container = container,
          slot      = slot,
--        -- D11: uma bolsa no chao e host com container 'ground' e slot = id da pilha (GroundItems).
+-        -- D11: a bag on the ground is a host with container 'ground' and slot = the pile's id (GroundItems).
 -        addr      = container == 'ground' and { kind = 'ground', id = slot }
 -            or { kind = 'player', id = source, sub = container, slot = slot },
 +        store     = store,
@@ -37,8 +40,8 @@
      }
  end
  
-+--- D11 (whip_core-store-panel-d11): o store onde fica a bolsa de um painel com host 'store', checado como o cliente
-+--- pediria (Stores.fromWire: ainda aberto por este jogador, perto, nao so-leitura). Sem slot: o store inteiro.
++--- D11 (store-panel patch): the store holding a 'store'-hosted panel's bag, checked as a client request would be
++--- (Stores.fromWire: still open by this player, near, not read-only). No slot: the whole store.
 +---@param source number
 +---@param store table  { kind, id, sub }
 +---@return table|nil
@@ -51,12 +54,12 @@
  --- What a RegisterPanelItem panel shows for its host item: the registration's read(), or the
  --- plain slot array at meta[storageKey]. Returns nil plus the error when read() fails.
  ---@param reg table  the registration
-@@ -803,6 +824,31 @@
+@@ -804,6 +825,31 @@ function Panels.resolveHost(source, session)
          return sd.metadata ~= nil and sd.metadata.uid == h.uid
      end
  
-+    -- D11 (whip_core-store-panel-d11): num store, o jogador ainda o tem aberto e perto (Stores.fromWire); a bolsa e
-+    -- seguida pelo uid dentro do store e, pega para os bolsos, nos bolsos (busca abaixo).
++    -- D11 (store-panel patch): in a store, the player still has it open and near (Stores.fromWire); the bag is
++    -- followed by its uid inside the store and, taken into the pockets, there (search below).
 +    if h.container == 'store' then
 +        local store = Panels.hostStoreOf(source, h.store)
 +        if store then
@@ -80,23 +83,23 @@
 +        return found
 +    end
 +
-     -- D11: no chao, a pilha tem de estar ali, parada e ao alcance. Pegada pelo proprio jogador, o painel a segue
-     -- para os bolsos (busca pelo uid abaixo); levada por outro, longe ou no ar, some para este painel.
+     -- D11: on the ground, the pile must still be there, at rest and in reach. Picked up by the player, the panel
+     -- follows it into the pockets (uid search below); taken by someone else, far or in the air, it is gone.
      if h.container == 'ground' then
-@@ -938,6 +984,12 @@
+@@ -939,6 +985,12 @@ function Panels.persistToHost(source, session, asReply)
          local okG, whyG = GroundItems.setItem(host.slot, host.item, host.amount, newMeta)
          if not okG then return false, whyG end
          stored = GroundItems.getById(host.slot)
 +    elseif host.container == 'store' then
-+        -- D11 (whip_core-store-panel-d11): bolsa num store. Pelo mesmo caminho do SetItemMetadata (o set do kind, o
-+        -- save e quem esta vendo o store redesenhado). O peso ja foi conferido no beforeMove do painel.
++        -- D11 (store-panel patch): a bag in a store. The same path as SetItemMetadata (the kind's set, the save and a
++        -- redraw for whoever sees the store). The weight was already checked in the panel's beforeMove.
 +        local okS, whyS = Stores.setItemMetadataAt(host.addr, newMeta, { replace = true })
 +        if not okS then return false, whyS end
 +        stored = Stores.itemAt(host.addr)
      else
          Inventory.setSlot(player.inventory, host.container, host.slot,
              host.item, host.amount, newMeta)
-@@ -948,7 +1000,7 @@
+@@ -949,7 +1001,7 @@ function Panels.persistToHost(source, session, asReply)
      -- Panels.refreshFromHost. Read back through the projection rather than copied from the panel:
      -- write() may add to what it was given (gunny mints a magazine's serial here).
      local after = stored and projectHost(reg, session.host.storageKey,
@@ -105,7 +108,7 @@
      session.base = after and snapshotItems(after) or nil
  
      -- A reply only when this fold IS the answer the NUI is waiting for (see the panel kind's
-@@ -1172,10 +1224,10 @@
+@@ -1192,10 +1244,10 @@ function Panels.registerItem(itemKey, config, resource)
  
      -- The opener for THIS item. Registered into a per-action table below rather than straight
      -- onto the action, so a family of items can share one context action.
@@ -118,23 +121,24 @@
          local meta = host.metadata
  
          -- Not an item whose contents could not be saved (Panels.foldFailed): its metadata still shows
-@@ -1252,6 +1304,7 @@
+@@ -1282,6 +1334,7 @@ function Panels.registerItem(itemKey, config, resource)
              session.host = {
                  container = container,
                  slot      = slot,
-+                store     = store,   -- D11: { kind, id, sub } quando container = 'store'
++                store     = store,   -- D11: { kind, id, sub } when container = 'store'
                  itemKey   = itemKey,
                  storageKey = storageKey,
                  uid       = hostUid,   -- what Panels.resolveHost matches on; see there
-@@ -1359,6 +1412,59 @@
+@@ -1390,6 +1443,59 @@ SecureEvent('whip_core:server:openGroundPanel', {
+     opener(source, player, g, 'ground', groundItemId)
  end)
  
- -- ============================================
-+-- D11 (whip_core-store-panel-d11): abrir item-painel que esta num store (bolsa no porta-malas, numa stash)
 +-- ============================================
-+-- O cliente manda o store como o renderer o conhece ('vehicle:<id>:trunk|glovebox' ou 'container:<id>') e o slot.
-+-- Vale o que vale para mover ali (Stores.fromWire: aberto por este jogador, perto, nao so-leitura), e so um jogador
-+-- por vez na mesma bolsa: dois paineis gravariam um por cima do outro.
++-- D11 (store-panel patch): open a panel item inside a store (a bag in a trunk or a stash)
++-- ============================================
++-- The client sends the store as the renderer knows it ('vehicle:<id>:trunk|glovebox' or 'container:<id>') and the slot.
++-- The same rules as moving there apply (Stores.fromWire: open by this player, near, not read-only), and one player
++-- at a time per bag: two panels would write over each other.
 +SecureEvent('whip_core:server:openStorePanel', {
 +    rateLimit = 500,
 +    params = { {'storeId', 'string', 64}, {'slot', 'int', 1, 1000} },
@@ -142,12 +146,12 @@
 +    if not player.inventory then return end
 +    local kind, id, sub = storeId:match('^(vehicle):(%d+):(%a+)$')
 +    if not kind then kind, id = storeId:match('^(container):(%d+)$') end
-+    if not kind then return false, 'Isso não abre aqui' end
++    if not kind then return false, 'That does not open here' end
 +    local where = { kind = kind, id = tonumber(id), sub = sub }
 +    local store, s, err = Stores.fromWire(source, { kind = kind, id = where.id, sub = sub, slot = slot })
-+    if not store then return false, err or 'Isso não está aberto para você' end
++    if not store then return false, err or 'That is not open for you' end
 +    local sd = store.kind.get(store.handle, s)
-+    if not sd or not sd.item then return false, 'O item não existe mais' end
++    if not sd or not sd.item then return false, 'That item is gone' end
 +
 +    local def = Config.Items[sd.item]
 +    local byItem = def and def.defaultAction and _panelItemActions[def.defaultAction]
@@ -157,7 +161,7 @@
 +            if list[sd.item] then opener = list[sd.item] break end
 +        end
 +    end
-+    if not opener then return false, 'Isso não abre' end
++    if not opener then return false, 'That does not open' end
 +
 +    local uid = sd.metadata and sd.metadata.uid
 +    for src, mine in pairs(Panels._sessions) do
@@ -166,33 +170,34 @@
 +                local h = sess.host
 +                if h and h.container == 'store' and h.store and h.store.kind == kind and tostring(h.store.id) == id
 +                    and h.store.sub == sub and (h.slot == s or (uid ~= nil and h.uid == uid)) then
-+                    return false, 'Outra pessoa está mexendo nisso'
++                    return false, 'Someone else is using that'
 +                end
 +            end
 +        end
 +    end
 +
-+    -- O painel segue a bolsa pelo uid (Panels.resolveHost): sem uid, ganha um, gravado no store.
++    -- The panel follows the bag by its uid (Panels.resolveHost): with none, it gets one, saved in the store.
 +    if uid == nil then
 +        local okU = Stores.setItemMetadataAt({ kind = kind, id = where.id, sub = sub, slot = s }, { uid = Log.newUid() })
-+        if not okU then return false, 'Não deu para abrir agora' end
++        if not okU then return false, 'Could not open it right now' end
 +        sd = store.kind.get(store.handle, s)
-+        if not sd or not sd.item then return false, 'O item não existe mais' end
++        if not sd or not sd.item then return false, 'That item is gone' end
 +    end
 +    opener(source, player, sd, 'store', s, where)
 +end)
 +
-+-- ============================================
+ -- ============================================
  -- OpenPanel Close Event (client → server)
  -- ============================================
- 
+diff --git a/whip_core/server/stores.lua b/whip_core/server/stores.lua
+index fb5befa..6d3ce3e 100644
 --- a/whip_core/server/stores.lua
 +++ b/whip_core/server/stores.lua
-@@ -552,6 +552,11 @@
+@@ -552,6 +552,11 @@ local function carriedInside(inner, outer)
      local h = inner.handle
      local host = h and h.session and h.session.host
      if not host or not host.container then return false end
-+    -- D11 (whip_core-store-panel-d11): a bolsa num store ja pesa nele.
++    -- D11 (store-panel patch): a bag in a store already weighs in it.
 +    if host.container == 'store' then
 +        local s = Panels.hostStoreOf(h.source, host.store)
 +        return s ~= nil and s.id == outer.id
@@ -200,13 +205,13 @@
      local hostStore = Stores.open('player', { source = h.source, container = host.container })
      return hostStore ~= nil and hostStore.id == outer.id
  end
-@@ -1414,7 +1419,20 @@
+@@ -1414,7 +1419,20 @@ Stores.defineKind('panel', {
              -- pockets and the accessory strip have separate limits).
              local otherKind = ctx.other and ctx.other.kind.id
              local alreadyCarried = false
 -            if otherKind == 'player' then
-+            -- D11 (whip_core-store-panel-d11): bolsa num store. O que vem do proprio store (ou de outra bolsa nele) ja
-+            -- pesa nele; o resto e pesado contra o limite do store.
++            -- D11 (store-panel patch): a bag in a store. What comes from that store (or another bag in it) already
++            -- weighs in it; the rest is weighed against the store's limit.
 +            local inStore = host.container == 'store' and Panels.hostStoreOf(h.source, host.store) or nil
 +            if host.container == 'store' and not inStore then return false, 'That is no longer open' end
 +            if inStore then
@@ -222,7 +227,7 @@
                  alreadyCarried = ctx.other.handle.container == host.container
              elseif otherKind == 'panel' and ctx.other.handle.source == h.source and ctx.other.handle.session.host ~= nil then
                  local otherHost = Panels.resolveHost(h.source, ctx.other.handle.session)
-@@ -1428,7 +1446,7 @@
+@@ -1428,7 +1446,7 @@ Stores.defineKind('panel', {
              end
  
              if ctx.direction == 'in' and ctx.other and not alreadyCarried then
@@ -231,7 +236,7 @@
                  local adding = itemWeight(ctx.item, ctx.amount, ctx.metadata)
                  if hostStore and (adding == nil
                      or Stores.weightOf(hostStore) + adding > hostStore.kind.maxWeight(hostStore.handle)
-@@ -1554,7 +1572,8 @@
+@@ -1554,7 +1572,8 @@ function Stores.selfContainment(from, to, detail)
      if not host.container or not host.slot then return nil end
  
      -- Compare store identities rather than rebuilding the kind's id format here.
@@ -241,17 +246,17 @@
      if not hostStore then return nil end
  
      if from.store.id == hostStore.id and from.slot == host.slot then
-@@ -5013,7 +5032,8 @@
+@@ -5035,7 +5054,8 @@ end)
  ---@param opts table|nil  { replace = boolean, remove = string[], quiet = boolean }
  ---@return boolean ok
  ---@return string|nil err
 -exports('SetItemMetadata', function(addr, metadata, opts)
-+-- D11 (whip_core-store-panel-d11): tambem como Stores.setItemMetadataAt, para o painel com host num store.
++-- D11 (store-panel patch): also as Stores.setItemMetadataAt, for a panel hosted in a store.
 +function Stores.setItemMetadataAt(addr, metadata, opts)
+     if metadata == false then metadata = nil end   -- false = not given
      local store, slot, err = slotOf(addr)
      if not store then return false, err end
-     opts = type(opts) == 'table' and opts or {}
-@@ -5062,7 +5082,8 @@
+@@ -5085,7 +5105,8 @@ exports('SetItemMetadata', function(addr, metadata, opts)
      end
      finishDirectWrite(store, { slot })
      return true

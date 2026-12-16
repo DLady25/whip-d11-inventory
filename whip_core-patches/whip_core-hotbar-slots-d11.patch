@@ -1,30 +1,20 @@
-D11: as teclas 1-5 (barra do Tab e roda de atalhos do controle tambem) usam o slot que Config.HotbarSlots disser.
-Sem a config (nil), tudo igual ao WHIP: bolsos 1-5. O d11_inventory marca o numero da tecla no slot certo.
-Aplicar em resources/: patch -p1 < whip_core-hotbar-slots-d11.patch
-Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
+D11 (LGPL): keys 1-5 (the Tab bar and the pad's hotkeys wheel too) use the slot Config.HotbarSlots names.
+Without the setting (nil) everything is WHIP's own: pockets 1-5. d11_inventory marks the key number on the right slot.
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-hotbar-slots-d11.patch
+Then, in whip_core/config.lua (below Config.AccessoryStrip):
     Config.HotbarSlots = {
-        { container = 'accessory', slot = 19 },   -- 1: arma branca (d11_inventory GearSlots)
-        { container = 'accessory', slot = 20 },   -- 2: pistola/sub
+        { container = 'accessory', slot = 19 },   -- 1: melee (d11_inventory GearSlots)
+        { container = 'accessory', slot = 20 },   -- 2: sidearm/SMG
         { container = 'accessory', slot = 21 },   -- 3: rifle
-        { container = 'player', slot = 4 },       -- 4: bolso 4
-        { container = 'player', slot = 5 },       -- 5: bolso 5
+        { container = 'player', slot = 4 },       -- 4: pocket 4
+        { container = 'player', slot = 5 },       -- 5: pocket 5
     }
 
---- a/whip_core/server/inventory.lua
-+++ b/whip_core/server/inventory.lua
-@@ -1650,7 +1650,8 @@
-     local keys = {}
-     for item in pairs(Inventory.IgnitionKeys) do keys[#keys + 1] = item end
-     table.sort(keys)
--    return { accessorySlots = slots, ignitionKeys = keys }
-+    -- D11: hotbar = Config.HotbarSlots, so the Tab bar and the hotkeys wheel draw what the number keys use
-+    return { accessorySlots = slots, ignitionKeys = keys, hotbar = Config.HotbarSlots }
- end
- 
- local function broadcastSlotDefs()
+diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
+index 5ee2633..84d1b4c 100644
 --- a/whip_core/client/inventory.lua
 +++ b/whip_core/client/inventory.lua
-@@ -2898,7 +2898,9 @@
+@@ -3045,7 +3045,9 @@ function Inventory.useHotbarSlot(i, quiet)
      WhipEmit('whip_core:hotbar:slotUsed', { slot = i })
      -- A number key shows the hotbar briefly with the slot flashed.
      if not quiet then SendNUIMessage({ action = 'useHotbarSlot', slot = i }) end
@@ -35,10 +25,12 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
  end
  
  -- Number keys 1-5: use hotbar slot (sends to server)
+diff --git a/whip_core/html/js/core/inv-state.js b/whip_core/html/js/core/inv-state.js
+index 2cf91f3..1f16643 100644
 --- a/whip_core/html/js/core/inv-state.js
 +++ b/whip_core/html/js/core/inv-state.js
-@@ -196,12 +196,25 @@
-         { slot: 5, accepts: null, keys: true, label: 'Chave', icon: 'vehicle_key' },
+@@ -196,12 +196,25 @@ export const slotConfig = {
+         { slot: 5, accepts: null, keys: true, label: 'Key', icon: 'vehicle_key' },
      ],
      ignitionKeys: ['vehicle_key', 'hacked_vehicle_key'],
 +    hotbar: null,   // D11: Config.HotbarSlots (null = pocket slots 1-5)
@@ -63,6 +55,8 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
  }
  
  export function isIgnitionKeyItem(item) {
+diff --git a/whip_core/html/js/hotbar.js b/whip_core/html/js/hotbar.js
+index 1e312a1..616fb6f 100644
 --- a/whip_core/html/js/hotbar.js
 +++ b/whip_core/html/js/hotbar.js
 @@ -10,7 +10,7 @@
@@ -71,10 +65,10 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
  import { invItemDefs } from './core/item-defs.js';
 -import { inv, invRegisterHotbarHooks } from './core/inv-state.js';
 +import { inv, invRegisterHotbarHooks, hotbarSlotData } from './core/inv-state.js';
+ import { hotbarSlot, onHintChange, hintWillChange } from './hint.js';
  
  const SHOW_MS = 1000;    // a tap or a used slot
- const MERGE_MS = 320;    // the segment closing out of the hint capsule (css: max-width 0.3s)
-@@ -35,7 +35,7 @@
+@@ -35,7 +35,7 @@ function syncHotbar() {
          const core = el && el.querySelector('.hb-core');
          if (!core) continue;
  
@@ -83,6 +77,8 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
          const def = slotData && invItemDefs[slotData.item];
  
          // UNCHANGED SLOTS ARE LEFT ALONE, keyed on the same item|amount signature refreshSlotVisuals uses.
+diff --git a/whip_core/html/js/ui.js b/whip_core/html/js/ui.js
+index 64afe9c..d31ce21 100644
 --- a/whip_core/html/js/ui.js
 +++ b/whip_core/html/js/ui.js
 @@ -1,6 +1,6 @@
@@ -91,9 +87,9 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
 -import { inv } from './core/inv-state.js';            // the radial's hotkeys wheel: pocket slots 1-5
 +import { inv, hotbarSlotData } from './core/inv-state.js';   // the radial's hotkeys wheel: what keys 1-5 use (D11)
  import { invItemDefs } from './core/item-defs.js';
- import { setCapsuleMode, capsuleMode, capsuleAvailable, onCapsuleFree } from './capsule.js';
+ import { setCapsuleMode, capsuleMode, capsuleAvailable, onCapsuleFree, onCapsuleMode } from './capsule.js';
  import { loadingNow, onLoadingEnd } from './curtain.js';   // §1: notices wait out a load
-@@ -1991,10 +1991,9 @@
+@@ -2126,10 +2126,9 @@ import { openPadKeyboard } from './pad-keyboard.js';   // whip's keyboard (and,
       *  in it (or an item this page has no definition for, which the hotbar leaves empty too) is one
       *  with no `item`. */
      function radHotkeys() {
@@ -104,4 +100,18 @@ Depois, no whip_core/config.lua (abaixo de Config.AccessoryStrip):
 +            const s = hotbarSlotData(i);   // D11: Config.HotbarSlots
              const def = s && invItemDefs[s.item];
              if (!def) {
-                 out.push({ slot: i, item: null, label: 'Vazio', desc: '' });
+                 out.push({ slot: i, item: null, label: 'Empty', desc: '' });
+diff --git a/whip_core/server/inventory.lua b/whip_core/server/inventory.lua
+index 93b1eaf..464b8c0 100644
+--- a/whip_core/server/inventory.lua
++++ b/whip_core/server/inventory.lua
+@@ -1716,7 +1716,8 @@ function Inventory.getSlotDefsPayload()
+     local keys = {}
+     for item in pairs(Inventory.IgnitionKeys) do keys[#keys + 1] = item end
+     table.sort(keys)
+-    return { accessorySlots = slots, ignitionKeys = keys }
++    -- D11: hotbar = Config.HotbarSlots, so the Tab bar and the hotkeys wheel draw what the number keys use
++    return { accessorySlots = slots, ignitionKeys = keys, hotbar = Config.HotbarSlots }
+ end
+ 
+ local function broadcastSlotDefs()

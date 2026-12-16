@@ -101,9 +101,9 @@ local function modeLoop()
     end
 end
 
-local function enter(veh, net, vehicleId)
+local function enter(veh, net, vehicleId, preset)
     mode = { vehicle = veh, net = net, vehicleId = vehicleId, pending = true, openedAt = GetGameTimer() }
-    local r = W:Callback('d11_ptrunk:open', net, vehicleId)
+    local r = preset or W:Callback('d11_ptrunk:open', net, vehicleId)
     local m = mode
     if not m or m.vehicle ~= veh then return end
     if type(r) ~= 'table' or not r.ok then
@@ -156,6 +156,15 @@ function PT.ModeActive() return mode ~= nil end
 function PT.ModeState() return mode end
 
 exports('OpenVehicleTrunk', openVehicleTrunk)
+
+--- Scene car (local, not networked): the owning resource opened the store on the server
+--- (exports.d11_ptrunk:OpenSceneTrunk) and passes the result. true if the physical mode started; false = WHIP's grid only.
+exports('EnterSceneTrunk', function(veh, vehicleId, r)
+    if not Config.PhysicalTrunk or mode or not veh or not DoesEntityExist(veh) or not PT.HasFullProfile(veh) then return false end
+    if type(r) ~= 'table' or not r.ok or not r.physical then return false end
+    CreateThread(function() enter(veh, nil, vehicleId, r) end)
+    return true
+end)
 exports('HasPhysicalTrunkProfile', function(veh) return PT.HasFullProfile(veh) end)
 exports('IsPhysicalTrunkOpen', function() return mode ~= nil and mode.active == true end)
 
@@ -205,6 +214,18 @@ local function trunkDoor(veh)
     return PT.AccessData(veh).access == 'front' and 4 or 5
 end
 
+--- Is the cargo open? The lid (5, or 4 on a rear-engined car) or, on a van with no lid (boxville, burrito...), the rear
+--- doors (2 and 3). Before, only the lid counted, so such vans showed their props only with the inventory open.
+local function cargoOpen(veh)
+    local d = trunkDoor(veh)
+    if GetIsDoorValid(veh, d) then return GetVehicleDoorAngleRatio(veh, d) > 0.1 end
+    if d ~= 5 then return false end
+    for _, rear in ipairs({ 2, 3 }) do
+        if GetIsDoorValid(veh, rear) and GetVehicleDoorAngleRatio(veh, rear) > 0.1 then return true end
+    end
+    return false
+end
+
 --- O carro do modo fisico sai da cena "de fora" so quando a cena do modo ja esta montada.
 local function ownedByMode(veh) return mode ~= nil and mode.ready == true and mode.vehicle == veh end
 
@@ -215,7 +236,7 @@ local function openTrunkNearby()
         if not ownedByMode(veh) then
             local d = #(GetEntityCoords(veh) - me)
             if d < Config.Ambient.range and (not bestDist or d < bestDist) and NetworkGetEntityIsNetworked(veh)
-                and PT.HasFullProfile(veh) and GetVehicleDoorAngleRatio(veh, trunkDoor(veh)) > 0.1 then
+                and PT.HasFullProfile(veh) and cargoOpen(veh) then
                 best, bestDist = veh, d
             end
         end
@@ -266,6 +287,44 @@ end
 
 exports('BeforeTrunkLid', beforeTrunkLid)
 
+-- Scene car (local, no netId; e.g. a car parked inside a garage interior): with the lid open the owning resource sends
+-- the items and the props show, view only, like the outside scene of a street car. Moving them is still "View trunk".
+local fixed = nil   -- { vehicle, sig, scene }
+local function clearFixed()
+    if fixed then PT.ClearScene(fixed.scene); fixed = nil end
+end
+
+exports('ShowSceneAmbient', function(veh, items)
+    if not Config.PhysicalTrunk or not veh or not DoesEntityExist(veh) or type(items) ~= 'table' then return false end
+    if not PT.HasFullProfile(veh) then return false end
+    if mode and mode.vehicle == veh then clearFixed() return false end   -- the physical mode builds its own scene
+    local sig = PT.Signature(items)
+    if fixed and fixed.vehicle == veh and fixed.sig == sig then return true end
+    clearFixed()
+    local f = { vehicle = veh, sig = sig, scene = PT.NewScene(veh, false) }
+    fixed = f
+    CreateThread(function() PT.SyncScene(f.scene, items) end)
+    return true
+end)
+
+exports('HideSceneAmbient', function(veh)
+    if fixed and (not veh or fixed.vehicle == veh) then clearFixed() end
+end)
+
+-- The trunk light of a scene car's scene (the physical mode has its own).
+CreateThread(function()
+    while true do
+        local f = fixed
+        if f and DoesEntityExist(f.vehicle) and not (mode and mode.vehicle == f.vehicle) then
+            if cargoOpen(f.vehicle) then PT.DrawTrunkLight(f.vehicle) end
+            Wait(0)
+        else
+            if f and not DoesEntityExist(f.vehicle) then clearFixed() end
+            Wait(250)
+        end
+    end
+end)
+
 CreateThread(function()
     if not Config.PhysicalTrunk then return end
     while true do
@@ -282,11 +341,10 @@ CreateThread(function()
             if not building and (not ambient or ambient.vehicle ~= veh or now >= (ambient.nextRefresh or 0)) then
                 refreshAmbient(veh)
             end
-            local door = trunkDoor(veh)
             local untilAt = GetGameTimer() + 500
             repeat
                 -- Luz so com a tampa aberta, e nao em dobro com a do modo fisico.
-                if GetVehicleDoorAngleRatio(veh, door) > 0.1 and not (mode and mode.active and mode.vehicle == veh) then
+                if cargoOpen(veh) and not (mode and mode.active and mode.vehicle == veh) then
                     PT.DrawTrunkLight(veh)
                 end
                 Wait(0)
@@ -298,6 +356,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     clearAmbient()
+    clearFixed()
     if mode then
         if mode.active then
             -- A fisica grava as poses pendentes antes de a edicao soltar a cena.

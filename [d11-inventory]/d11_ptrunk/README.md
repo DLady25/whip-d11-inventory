@@ -79,7 +79,7 @@ everybody.
 
 ## Requirements
 
-- `whip_core` 1.2.0 with the patches in `whip_core-patches/` (top of this package):
+- `whip_core` 1.6.3 with the patches in `whip_core-patches/` (top of this package):
 
   | Patch | What it adds | Without it |
   | --- | --- | --- |
@@ -124,6 +124,15 @@ Anyone can run these; they only print local state:
 | --- | --- |
 | `/ptrunkprops` | Diagnostics of the open trunk's props |
 | `/ptrunkmodels` | Which mapped models are missing from the game |
+
+## Changes
+
+- **1.0.2** (whip_core 1.6.3): vans with no lid (boxville, burrito...) count as open when their rear doors are;
+  profiles load again after the character does; ground piles filtered by routing bucket when the core tags them;
+  scene cars (local, not networked): `OpenSceneTrunk` / `SceneTrunkItems` (server), `EnterSceneTrunk`,
+  `ShowSceneAmbient` / `HideSceneAmbient` (client); vehicle data `d11_trunk_forced = true` opens the trunk with the
+  car locked; FiveM Enhanced ready.
+- **1.0.1** English messages (pt-BR with `setr d11_locale pt-BR`).
 
 ## License
 

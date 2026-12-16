@@ -1,11 +1,16 @@
---- a/whip_core/client/inventory.lua	2026-11-15 22:45:04.476724200 -0300
-+++ b/whip_core/client/inventory.lua	2026-11-15 22:45:04.519231700 -0300
-@@ -1045,7 +1045,7 @@
+D11 (LGPL): no screen blur when the inventory opens (setr d11_inventory_blur 1, or d11_inventory World.Blur, brings it back).
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-inventory-noblur-d11.patch
+
+diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
+index 333f069..39306e1 100644
+--- a/whip_core/client/inventory.lua
++++ b/whip_core/client/inventory.lua
+@@ -1093,7 +1093,7 @@ function Inventory.openUI(action, data, context)
      invOpen = true
      if data and data.inventory then _cachedInventory = data.inventory end
      if data then UpdateItemFlags(data) end
 -    TriggerScreenblurFadeIn(200)
-+    if GetConvarInt('d11_inventory_blur', 0) == 1 then TriggerScreenblurFadeIn(200) end   -- D11: sem blur por padrao (d11_inventory World.Blur)
++    if GetConvarInt('d11_inventory_blur', 0) == 1 then TriggerScreenblurFadeIn(200) end   -- D11: no blur by default (d11_inventory World.Blur)
      Focus.take('inventory')
  
      -- A panel in the context means the panel brought this screen up (see panelDrivenOpen).

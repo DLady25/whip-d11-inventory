@@ -1,15 +1,18 @@
 fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
+-- FiveM Enhanced turns NUI callback strict mode on by default; the inventory renderer runs on whip_core's page
+-- and calls these callbacks.
+nui_callback_strict_mode 'false'
 
 name 'd11_ptrunk'
 author 'D11'
 description 'D11 Physical Trunk for WHIP: the boot seen from behind the car, its items as props, inside the WHIP inventory'
-version '1.0.1'
+version '1.0.2'
 license 'MIT'
 
--- Port of velocity-physicaltrunk (D12) to WHIP. Plan and phases: docs/PLANO-PHYSICALTRUNK-WHIP.md.
--- Opened through the boot's own "View trunk" prompt: whip_core patch docs/patches/whip_core-trunk-opener-d11.patch
+-- Port of velocity-physicaltrunk (D12) to WHIP.
+-- Opened through the boot's own "View trunk" prompt: whip_core patch whip_core-patches/whip_core-trunk-opener-d11.patch
 -- plus `setr whip_trunk_opener d11_ptrunk` in server.cfg. The screen is the d11_inventory renderer, in trunk mode.
 
 shared_scripts {

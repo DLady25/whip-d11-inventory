@@ -1,14 +1,17 @@
-D12: andar e dirigir com o inventario aberto, so no teclado (aplicar depois de whip_core-inventory-noblur-d11.patch).
-A pe: WASD e Shift; motorista: WASD e espaco; controle: tudo bloqueado (o analogico e do cursor). Liga/desliga e camera: D11Inventory.World no config do d11_inventory.
-Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
+D11 (LGPL): walk and drive with the inventory open, keyboard only (apply after whip_core-inventory-noblur-d11.patch).
+On foot: WASD and Shift; driver: WASD and Space; on a pad everything stays blocked (the stick is the cursor's).
+On/off and camera: D11Inventory_World in d11_inventory's config.lua.
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-inventory-drive-d11.patch
 
+diff --git a/whip_core/client/controller.lua b/whip_core/client/controller.lua
+index 4b19967..556c1bd 100644
 --- a/whip_core/client/controller.lua
 +++ b/whip_core/client/controller.lua
-@@ -548,6 +548,15 @@
+@@ -548,6 +548,15 @@ end
  --- those panels hold NUI focus, so their keyboard and mouse were not reaching gameplay anyway.
  local DRIVE_BLOCK = { all = true }
  
-+-- D12: the driver keeps driving with the inventory open (client/inventory.lua, InventoryDriveKeys). The block lets
++-- D11: the driver keeps driving with the inventory open (client/inventory.lua, InventoryDriveKeys). The block lets
 +-- the driving keys through, and is rebuilt when the device changes (the keys differ on a pad).
 +local blockFor = nil   -- the device the padNav block was built for (true pad, false keyboard), nil: plain block
 +local function padNavBlock()
@@ -20,11 +23,11 @@ Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
  --- One frame of driving: the device, and the nav a pad sends.
  local function DriveFrame()
      -- Inline, not on the watcher's 200ms tick: the press about to be read below may be the very
-@@ -654,12 +663,17 @@
+@@ -654,12 +663,17 @@ end
  local function DriveHook()
      if not ShouldDrive() then StopDriver() return end
      DriveFrame()
-+    -- D12: driving with the inventory open, and the device changed: the driving keys change with it.
++    -- D11: driving with the inventory open, and the device changed: the driving keys change with it.
 +    if blockFor ~= nil and blockFor ~= padActive then
 +        ControlBlocks.hold('padNav', padNavBlock(), DriveHook)
 +        if InventoryDriveSync then InventoryDriveSync() end
@@ -39,18 +42,20 @@ Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
  end
  
  -- ============================================
+diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
+index 39306e1..5ee2633 100644
 --- a/whip_core/client/inventory.lua
 +++ b/whip_core/client/inventory.lua
-@@ -1026,6 +1026,39 @@
+@@ -1073,6 +1073,39 @@ RegisterNetEvent('whip_core:client:dbHealth', function(up)
      end
  end)
  
-+-- D12: andar e dirigir com o inventario aberto (docs/patches/whip_core-inventory-drive-d11.patch; o ox_inventory
-+-- D12 fazia o mesmo). So no teclado: o foco guarda a entrada do jogo (keepInput) e o bloco 'invDrive' segura todo
-+-- controle menos os de mover; o 'padNav' (client/controller.lua) solta os mesmos. A pe: WASD e Shift. Motorista:
-+-- WASD e espaco. No controle nada passa (o analogico e do cursor). Camera (mouse): setr whip_inventory_drive_look 1.
++-- D11: walk and drive with the inventory open (whip_core-inventory-drive-d11.patch). Keyboard only: the focus keeps
++-- the game's input (keepInput) and the 'invDrive' block holds every control but the movement ones; 'padNav'
++-- (client/controller.lua) lets the same through. On foot: WASD and Shift. Driver: WASD and Space. On a pad nothing
++-- passes (the stick is the cursor's). Camera (mouse): setr whip_inventory_drive_look 1.
 +local MOVE_KEYS = { foot = { 21, 30, 31, 32, 33, 34, 35 }, drive = { 59, 60, 63, 64, 71, 72, 76 } }
-+local invMoving = nil   -- 'foot' | 'drive' | nil, decidido ao abrir
++local invMoving = nil   -- 'foot' | 'drive' | nil, decided on open
 +
 +local function moveMode()
 +    local ped = PlayerPedId()
@@ -60,7 +65,7 @@ Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
 +    return GetPedInVehicleSeat(veh, -1) == ped and 'drive' or nil
 +end
 +
-+--- As teclas de mover que o inventario aberto deixa passar agora ({} no controle), ou nil (nada a soltar).
++--- The movement keys the open inventory lets through now ({} on a pad), or nil (nothing to let through).
 +---@return integer[]|nil
 +function InventoryDriveKeys()
 +    if not invMoving then return nil end
@@ -70,10 +75,10 @@ Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
 +    return keys
 +end
 +
-+--- Segura (ou solta) o bloco 'invDrive' conforme InventoryDriveKeys.
++--- Holds (or releases) the 'invDrive' block as InventoryDriveKeys says.
 +function InventoryDriveSync()
 +    local keys = InventoryDriveKeys()
-+    -- 199/200 nomeados: o Esc e do inventario, nao abre o menu de pausa (client/pause.lua, heldByOthers).
++    -- 199/200 named: Esc belongs to the inventory and does not open the pause menu (client/pause.lua, heldByOthers).
 +    if keys then ControlBlocks.hold('invDrive', { all = true, except = keys, controls = { 199, 200 } })
 +    else ControlBlocks.release('invDrive') end
 +end
@@ -81,19 +86,19 @@ Aplicar em resources/: patch -p1 < whip_core-inventory-drive-d11.patch
  --- Open the inventory UI with a NUI action + data, setting context. False if any UI is open (caller aborts) or items are locked.
  ---@param action string   NUI action name
  ---@param data table      NUI payload
-@@ -1046,7 +1079,10 @@
+@@ -1094,7 +1127,10 @@ function Inventory.openUI(action, data, context)
      if data and data.inventory then _cachedInventory = data.inventory end
      if data then UpdateItemFlags(data) end
-     if GetConvarInt('d11_inventory_blur', 0) == 1 then TriggerScreenblurFadeIn(200) end   -- D11: sem blur por padrao (d11_inventory World.Blur)
+     if GetConvarInt('d11_inventory_blur', 0) == 1 then TriggerScreenblurFadeIn(200) end   -- D11: no blur by default (d11_inventory World.Blur)
 -    Focus.take('inventory')
-+    -- D12: anda e dirige no teclado (InventoryDriveKeys): o foco guarda a entrada do jogo, o bloco solta so o mover.
++    -- D11: walk and drive on the keyboard (InventoryDriveKeys): the focus keeps the game's input, the block lets only movement through.
 +    invMoving = GetConvarInt('d11_inventory_move', 1) == 1 and moveMode() or nil   -- D11: d11_inventory World.Move
 +    Focus.take('inventory', { keepInput = invMoving ~= nil })
 +    InventoryDriveSync()
  
      -- A panel in the context means the panel brought this screen up (see panelDrivenOpen).
      panelDrivenOpen = not not (context and context.externalPanel)
-@@ -1342,6 +1378,8 @@
+@@ -1390,6 +1426,8 @@ function Inventory.close()
          panelDrivenOpen = false
          hideMenuPed()
          TriggerScreenblurFadeOut(200)

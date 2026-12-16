@@ -1,15 +1,31 @@
-# whip_core-item-prop-amount-d11 (LGPL): incremental ao whip_core-item-prop-resolver-d11 (e ao ground-physics). O modelo do
-# chao pergunta ao resolver com a quantidade da pilha: Inventory.itemPropModel(itemKey, amount) e
-# exports[resolver]:ItemPropModel(itemKey, amount). Aplicar a partir de resources/ depois dos outros dois.
+D11 (LGPL): on top of whip_core-item-prop-resolver-d11 (and ground-physics). The ground model asks the resolver
+with the pile's count: Inventory.itemPropModel(itemKey, amount), Inventory.loadItemProp(itemKey, ms, amount) and
+exports[resolver]:ItemPropModel(itemKey, amount). For whip_core 1.6.3. Apply from resources/ after the other two.
+
+diff --git a/whip_core/client/ground.lua b/whip_core/client/ground.lua
+index a3d1dce..3f03e70 100644
+--- a/whip_core/client/ground.lua
++++ b/whip_core/client/ground.lua
+@@ -566,7 +566,7 @@ local function SpawnGroundProp(data)
+ 
+     spawning[data.id] = true
+     -- Its own prop, or the box the game would not load its own as (seen, picked up and thrown the same)
+-    local model, modelName = Inventory.loadItemProp(data.item)
++    local model, modelName = Inventory.loadItemProp(data.item, nil, data.amount)   -- D11 item-prop-amount: by the pile's count
+     spawning[data.id] = nil
+     if not model then
+         print(('[whip_core:ground] WARNING: Failed to load model %s for item #%d'):format(modelName, data.id))
+diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
+index 9981670..63c04d5 100644
 --- a/whip_core/client/inventory.lua
 +++ b/whip_core/client/inventory.lua
-@@ -1878,13 +1878,14 @@
- --- A model missing from this client's archives (IsModelInCdimage) would time out, so it falls back to Config.DefaultGroundProp.
+@@ -1932,13 +1932,14 @@ local badProps = {}
+ --- as does one the game threw on (Inventory.loadItemProp).
  ---@param itemKey string
  ---@return string
 -function Inventory.itemPropModel(itemKey)
 +function Inventory.itemPropModel(itemKey, amount)
-     -- D11 patch (docs/patches/whip_core-item-prop-resolver-d11.patch, LGPL): a resource named by
+     -- D11 patch (whip_core-item-prop-resolver-d11.patch, LGPL): a resource named by
      -- `setr whip_item_prop_resolver <resource>` may pick the model (its export ItemPropModel(itemKey) answers a model
      -- name, or nil to keep the item's own prop), so the ground and the hand show what that resource shows elsewhere.
      local resolver = GetConvar('whip_item_prop_resolver', '')
@@ -20,14 +36,14 @@
          if ok and type(model) == 'string' and model ~= '' and IsModelInCdimage(GetHashKey(model)) then return model end
      end
  
---- a/whip_core/client/ground.lua
-+++ b/whip_core/client/ground.lua
-@@ -564,7 +564,7 @@
-         return
-     end
- 
--    local modelName = Inventory.itemPropModel(data.item)
-+    local modelName = Inventory.itemPropModel(data.item, data.amount)   -- D11 item-prop-amount: by the pile's count
-     spawning[data.id] = true
-     local model = LoadModel(modelName)
-     spawning[data.id] = nil
+@@ -1967,8 +1968,8 @@ end
+ ---@param ms number|nil
+ ---@return number|nil hash
+ ---@return string name
+-function Inventory.loadItemProp(itemKey, ms)
+-    local name = Inventory.itemPropModel(itemKey)
++function Inventory.loadItemProp(itemKey, ms, amount)
++    local name = Inventory.itemPropModel(itemKey, amount)   -- D11 item-prop-amount: the pile's count, when known
+     local hash, why = LoadModel(name, ms)
+     if not hash and why == 'error' and name ~= Config.DefaultGroundProp then
+         badProps[name] = true

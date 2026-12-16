@@ -9,13 +9,15 @@ export const LOCALES = {
         'Roupa': 'Clothing', 'Diverso': 'Misc', 'Porta-luvas': 'Glovebox', 'Porta-malas': 'Trunk',
         'Armazenamento': 'Storage', 'Armazenamento externo': 'External storage', 'No chão': 'On the ground',
         'Pescoço': 'Neck', 'Item': 'Item',
+        'Roupas': 'Clothes', 'Acessórios': 'Accessories', 'Tablet / Notebook': 'Tablet / Laptop',
+        'Usar tablet / notebook': 'Use tablet / laptop',
         // no personagem
         'Equipar': 'Equip', 'Usar': 'Use',
         // cabecalho, ficha, secoes
         'Inventário': 'Inventory', 'Crafting': 'Crafting', 'Comandos': 'Controls', 'Sem personagem': 'No character',
         'Conta ': 'Account ', 'ID ': 'ID ', 'Em mãos': 'Cash', 'Itens': 'Items', 'Carga': 'Load', 'Equipado': 'Equipped', 'Equipamento': 'Gear', 'Rádio': 'Radio', 'Colete': 'Vest', 'Arma branca': 'Melee', 'Pistola/Sub': 'Sidearm/SMG', 'Rifle': 'Rifle',
         'Mochila': 'Backpack', 'Bolsos': 'Pockets', 'Acesso rápido': 'Quick access', 'Slots 1-': 'Slots 1-',
-        'Revista': 'Search', 'Jogador': 'Player', 'Ignição': 'Ignition', 'Somente leitura': 'Read only',
+        'Revista': 'Search', 'Revistando': 'Searching', 'Clique para revistar': 'Click to search', 'Procurando': 'Searching','Jogador': 'Player', 'Ignição': 'Ignition', 'Somente leitura': 'Read only',
         'Enchendo': 'Filling', 'Aberta': 'Open', 'Aberto': 'Open', 'Painel': 'Panel', 'Fechar': 'Close',
         'Por perto': 'Nearby', 'Chão': 'Ground', 'Abrir': 'Open',
         // dica e menu

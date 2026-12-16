@@ -1,10 +1,15 @@
+D11 (LGPL): a resource may hold a ground pile's prop (HoldGroundProp) and move the pile (MoveGroundItem).
+For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-ground-physics-d11.patch
+
+diff --git a/whip_core/client/ground.lua b/whip_core/client/ground.lua
+index 3570f4f..a3d1dce 100644
 --- a/whip_core/client/ground.lua
 +++ b/whip_core/client/ground.lua
 @@ -538,8 +538,14 @@ local function keepFlyingPromptsFresh()
      end)
  end
  
-+-- D11 patch (docs/patches/whip_core-ground-physics-d11.patch, LGPL): a resource may HOLD a pile's prop (HoldGroundProp)
++-- D11 patch (whip_core-ground-physics-d11.patch, LGPL): a resource may HOLD a pile's prop (HoldGroundProp)
 +-- while it draws and moves the pile itself (d11_ptrunk: the pile as a physics object). Held, whip draws no prop and
 +-- no prompt for it; let go, it is drawn again where the pile now lies.
 +local groundHeld = {}   -- [id] = resource holding it
@@ -48,13 +53,15 @@
  -- ============================================
  -- Streaming Thread — grid-accelerated spawn/despawn
  -- ============================================
+diff --git a/whip_core/server/ground.lua b/whip_core/server/ground.lua
+index 529d883..ba53197 100644
 --- a/whip_core/server/ground.lua
 +++ b/whip_core/server/ground.lua
-@@ -478,6 +478,40 @@ function GroundItems.settle(id, x, y, z, heading, placed)
+@@ -546,6 +546,40 @@ function GroundItems.settle(id, x, y, z, heading, placed)
      return true
  end
  
-+--- D11 patch (docs/patches/whip_core-ground-physics-d11.patch, LGPL): a pile moved by a resource, keeping its id (the
++--- D11 patch (whip_core-ground-physics-d11.patch, LGPL): a pile moved by a resource, keeping its id (the
 +--- prompt and anything that knows the id follow). Like settle, without a flight: the row, the cache and every client
 +--- that can see either spot move to the new pose, drawn exactly ({ rx, ry } tilt, as a placed pile).
 +---@param id number
