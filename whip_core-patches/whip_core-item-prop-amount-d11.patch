@@ -1,6 +1,6 @@
 D11 (LGPL): on top of whip_core-item-prop-resolver-d11 (and ground-physics). The ground model asks the resolver
 with the pile's count: Inventory.itemPropModel(itemKey, amount), Inventory.loadItemProp(itemKey, ms, amount) and
-exports[resolver]:ItemPropModel(itemKey, amount). For whip_core 1.6.3. Apply from resources/ after the other two.
+exports[resolver]:ItemPropModel(itemKey, amount). For whip_core 1.6.4. Apply from resources/ after the other two.
 
 diff --git a/whip_core/client/ground.lua b/whip_core/client/ground.lua
 index a3d1dce..3f03e70 100644

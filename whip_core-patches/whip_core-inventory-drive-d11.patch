@@ -1,7 +1,7 @@
 D11 (LGPL): walk and drive with the inventory open, keyboard only (apply after whip_core-inventory-noblur-d11.patch).
 On foot: WASD and Shift; driver: WASD and Space; on a pad everything stays blocked (the stick is the cursor's).
 On/off and camera: D11Inventory_World in d11_inventory's config.lua.
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-inventory-drive-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-inventory-drive-d11.patch
 
 diff --git a/whip_core/client/controller.lua b/whip_core/client/controller.lua
 index 4b19967..556c1bd 100644

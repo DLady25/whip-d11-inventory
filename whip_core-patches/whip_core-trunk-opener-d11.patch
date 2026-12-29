@@ -1,5 +1,5 @@
 D11 (LGPL): "View trunk" asks the resource in `setr whip_trunk_opener` first, and the lid waits for its props.
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-trunk-opener-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-trunk-opener-d11.patch
 
 diff --git a/whip_core/client/vehicle_prompts.lua b/whip_core/client/vehicle_prompts.lua
 index d04bd2c..8861261 100644

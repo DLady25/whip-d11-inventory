@@ -1,13 +1,13 @@
 # D11 Inventory for WHIP
 
 > **Installing?** Follow [INSTALL.md](INSTALL.md) (English and Português): step by step, with the patch order,
-> server.cfg and what to check in the console. **Version 2.1 is made for whip_core 1.6.3** (2.0.x was for 1.2.0).
+> server.cfg and what to check in the console. **Version 2.1.1 is made for whip_core 1.6.4** (2.1.0 was for 1.6.3, 2.0.x for 1.2.0).
 
 The inventory we run on District 11 (D11), built on [WHIP](https://github.com/WHIPFX/whip_core)'s own inventory
 core. The renderer only draws: state, weights, rules and the server stay whip_core's, and every gesture goes through
 `api.actions` (whip_core `docs/nui-inventory.md`). Version 2 adds the **physical trunk and physical ground**
-(`d11_ptrunk`), built into the inventory, each one switchable on its own. Built for whip_core 1.6.3: every patch below
-applies cleanly, with no fuzz, to a stock 1.6.3 (tag `v1.6.3`).
+(`d11_ptrunk`), built into the inventory, each one switchable on its own. Built for whip_core 1.6.4: every patch below
+applies cleanly, with no fuzz, to a stock 1.6.4 (tag `v1.6.4`).
 
 It depends on WHIP only (whip_core, whip_gunny, oxmysql). Nothing from our server comes with it: no shops, no
 clothing packs, no vehicle packs. The trunk profiles for ONX and NoPixel cars are plain data, used only when those
@@ -148,7 +148,8 @@ portuguese)`). Item names that come from WHIP itself follow WHIP's own language.
 
 ## Requirements
 
-- whip_core 1.6.3 (the patches are made for it). On whip_core 1.2.0, stay on version 2.0.1 of this package.
+- whip_core 1.6.4 (the patches are made for it). On whip_core 1.6.3, stay on version 2.1.0 of this package;
+  on whip_core 1.2.0, on 2.0.1.
 - whip_gunny, for d11_attachments and magazines.
 - oxmysql, for d11_ptrunk (it creates its two tables on start).
 - Optional: `whip_theme_d12`, our WHIP theme. d11_attachments reads its tokens and falls back to the same colours without it.
@@ -184,6 +185,19 @@ Restart whip_core after applying a patch. To try the renderer without the cfg li
 
 ## Changes
 
+**2.1.1** (whip_core 1.6.4)
+- `whip_core-ground-physics-d11.patch` remade for 1.6.4. It was the only patch of this package that stopped
+  applying: 1.6.4 puts its own `shownUnknown` table and an `unknown` line in exactly the spot where the patch adds
+  `groundHeld` and its early return (WHIPFX/whip_core#154's prop finder, plus items whose definition arrives late).
+  On 1.6.4 the old patch left only half the hunk in place, so `HoldGroundProp` was exported with no `groundHeld`
+  table behind it and `d11_ptrunk`'s physical ground would error on the first pile it took. The other twelve patches
+  apply to a stock 1.6.4 unchanged, in the same order.
+- No change to `d11_inventory`, `d11_ptrunk`, `d11_bags` or `d11_attachments`. Checked against 1.6.4: the renderer
+  contract (`docs/nui-inventory.md`, `html/js/renderer-loader.js`) is the same file as in 1.6.3, and none of these
+  resources registers a prompt, so 1.6.4's shared prompts need no `shared = false` here.
+- If you update whip_core by copying files over the old folder, delete `whip_core/client/prop_prompts.lua`: 1.6.4
+  replaces it with `client/prop_finder.lua`.
+
 **2.1.0** (whip_core 1.6.3)
 - Every patch in `whip_core-patches/` remade for a stock whip_core 1.6.3 (they apply with no fuzz), with English
   comments and messages. The hotbar, store-panel and item-prop-amount patches had to change: on 1.6.3 the ground model
@@ -200,7 +214,7 @@ Restart whip_core after applying a patch. To try the renderer without the cfg li
   the car locked. FiveM Enhanced ready.
 - `d11_bags` 1.0.0 and `d11_attachments` 1.0.0: unchanged (English README for d11_attachments).
 
-**Upgrading from 2.0.x:** update whip_core to 1.6.3 first (a fresh 1.6.3 has none of the old patches), then apply the
+**Upgrading from 2.0.x or 2.1.0:** update whip_core to 1.6.4 first (a fresh 1.6.4 has none of the old patches), then apply the
 patches of this version in the order above. Nothing changes in the database.
 
 **2.0.1** `d11_ptrunk` speaks English (pt-BR with `setr d11_locale pt-BR`). **2.0.0** physical trunk and ground built in.

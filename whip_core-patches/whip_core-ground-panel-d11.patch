@@ -1,5 +1,5 @@
 D11 (LGPL, like whip_core): open a bag lying on the ground in place (panel host 'ground').
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-ground-panel-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-ground-panel-d11.patch
 
 diff --git a/whip_core/server/panels.lua b/whip_core/server/panels.lua
 index 99e2c0b..0284d19 100644

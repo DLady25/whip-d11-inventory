@@ -1,6 +1,6 @@
 D11 (LGPL): keys 1-5 (the Tab bar and the pad's hotkeys wheel too) use the slot Config.HotbarSlots names.
 Without the setting (nil) everything is WHIP's own: pockets 1-5. d11_inventory marks the key number on the right slot.
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-hotbar-slots-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-hotbar-slots-d11.patch
 Then, in whip_core/config.lua (below Config.AccessoryStrip):
     Config.HotbarSlots = {
         { container = 'accessory', slot = 19 },   -- 1: melee (d11_inventory GearSlots)

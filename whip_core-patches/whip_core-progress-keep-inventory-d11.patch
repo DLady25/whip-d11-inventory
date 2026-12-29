@@ -1,5 +1,5 @@
 D11 (LGPL): a progress bar with keepInventory = true does not close the inventory (loading a magazine from it).
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-progress-keep-inventory-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-progress-keep-inventory-d11.patch
 (together with whip_gunny-mag-load-keep-inventory-d11.patch)
 
 diff --git a/whip_core/client/ui.lua b/whip_core/client/ui.lua

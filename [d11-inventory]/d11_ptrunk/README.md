@@ -79,7 +79,7 @@ everybody.
 
 ## Requirements
 
-- `whip_core` 1.6.3 with the patches in `whip_core-patches/` (top of this package):
+- `whip_core` 1.6.4 with the patches in `whip_core-patches/` (top of this package):
 
   | Patch | What it adds | Without it |
   | --- | --- | --- |

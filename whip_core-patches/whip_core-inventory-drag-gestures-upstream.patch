@@ -1,4 +1,4 @@
-whip_core: inventory gestures (WHIPFX/whip_core#65, branch feat/inventory-drag-gestures), rebased on v1.6.3.
+whip_core: inventory gestures (WHIPFX/whip_core#65, branch feat/inventory-drag-gestures), rebased on v1.6.3; applies to v1.6.4 unchanged.
 Apply inside whip_core: git apply <this file>  (or patch -p1 <).
 
 diff --git a/client/ground.lua b/client/ground.lua

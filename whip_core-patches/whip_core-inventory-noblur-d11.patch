@@ -1,5 +1,5 @@
 D11 (LGPL): no screen blur when the inventory opens (setr d11_inventory_blur 1, or d11_inventory World.Blur, brings it back).
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-inventory-noblur-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-inventory-noblur-d11.patch
 
 diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
 index 333f069..39306e1 100644

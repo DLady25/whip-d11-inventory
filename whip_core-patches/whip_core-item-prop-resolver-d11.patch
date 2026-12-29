@@ -1,5 +1,5 @@
 D11 (LGPL): the resource in `setr whip_item_prop_resolver` may pick the model of items on the ground and in the hand.
-For whip_core 1.6.3. Apply from resources/: patch -p1 < whip_core-item-prop-resolver-d11.patch
+For whip_core 1.6.4. Apply from resources/: patch -p1 < whip_core-item-prop-resolver-d11.patch
 
 diff --git a/whip_core/client/inventory.lua b/whip_core/client/inventory.lua
 index 84d1b4c..9981670 100644
